@@ -1,0 +1,157 @@
+{
+  "additions": 63,
+  "assignees": [{"id": "MDQ6VXNlcjE=", "login": "alice", "name": "Alice Moreau"}],
+  "author": {"id": "MDQ6VXNlcjE=", "is_bot": false, "login": "alice", "name": "Alice Moreau"},
+  "baseRefName": "main",
+  "body": "<!-- Thanks for contributing! Describe your change below. -->\n## Summary\n\nAdds a `RetryPolicy` to the HTTP client so that transient failures (5xx responses and connection errors) are retried with exponential backoff and jitter.\n\n## Changes\n\n- New `retry` module with `RetryPolicy::run`\n- `Client::send` goes through the policy\n- `Client::with_retry` to override or disable it\n\n## Checklist\n\n- [x] Tests\n- [x] README updated\n- [ ] Changelog entry\n\nCloses #37",
+  "changedFiles": 4,
+  "closedAt": null,
+  "comments": [
+    {
+      "id": "IC_kwDOAAAAAc5aaaa1",
+      "author": {"login": "dave"},
+      "authorAssociation": "CONTRIBUTOR",
+      "body": "This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!",
+      "createdAt": "2026-12-10T11:20:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": "",
+      "reactionGroups": [{"content": "HEART", "users": {"totalCount": 2}}],
+      "url": "https://github.com/acme/rocket/pull/42#issuecomment-1001",
+      "viewerDidAuthor": false
+    },
+    {
+      "id": "IC_kwDOAAAAAc5aaaa2",
+      "author": {"login": "alice"},
+      "authorAssociation": "MEMBER",
+      "body": "@bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you take another look?",
+      "createdAt": "2026-12-13T16:05:00Z",
+      "includesCreatedEdit": false,
+      "isMinimized": false,
+      "minimizedReason": "",
+      "reactionGroups": [],
+      "url": "https://github.com/acme/rocket/pull/42#issuecomment-1002",
+      "viewerDidAuthor": false
+    }
+  ],
+  "commits": [
+    {
+      "authoredDate": "2026-12-10T08:40:00Z",
+      "authors": [{"email": "alice@example.com", "id": "MDQ6VXNlcjE=", "login": "alice", "name": "Alice Moreau"}],
+      "committedDate": "2026-12-10T08:40:00Z",
+      "messageBody": "",
+      "messageHeadline": "Add RetryPolicy with exponential backoff",
+      "oid": "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+    },
+    {
+      "authoredDate": "2026-12-10T08:55:00Z",
+      "authors": [{"email": "alice@example.com", "id": "MDQ6VXNlcjE=", "login": "alice", "name": "Alice Moreau"}],
+      "committedDate": "2026-12-10T08:55:00Z",
+      "messageBody": "",
+      "messageHeadline": "Route Client::send through the retry policy",
+      "oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"
+    },
+    {
+      "authoredDate": "2026-12-13T15:58:00Z",
+      "authors": [{"email": "alice@example.com", "id": "MDQ6VXNlcjE=", "login": "alice", "name": "Alice Moreau"}],
+      "committedDate": "2026-12-13T15:58:00Z",
+      "messageBody": "Use checked_pow so a large attempt count cannot overflow.",
+      "messageHeadline": "Cap the backoff delay",
+      "oid": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f"
+    }
+  ],
+  "createdAt": "2026-12-10T09:00:00Z",
+  "deletions": 6,
+  "files": [
+    {"path": "Cargo.toml", "additions": 1, "deletions": 0},
+    {"path": "README.md", "additions": 6, "deletions": 0},
+    {"path": "src/client.rs", "additions": 17, "deletions": 6},
+    {"path": "src/retry.rs", "additions": 39, "deletions": 0}
+  ],
+  "headRefName": "alice/retry-backoff",
+  "headRefOid": "3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f",
+  "isDraft": false,
+  "labels": [
+    {"id": "LA_1", "name": "enhancement", "description": "New feature", "color": "a2eeef"},
+    {"id": "LA_2", "name": "networking", "description": "", "color": "5319e7"}
+  ],
+  "latestReviews": [
+    {
+      "id": "PRR_kwDOAAAAAc5bbbb3",
+      "author": {"login": "carol"},
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": "2026-12-11T09:30:00Z",
+      "includesCreatedEdit": false,
+      "reactionGroups": [],
+      "state": "APPROVED",
+      "commit": {"oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"}
+    },
+    {
+      "id": "PRR_kwDOAAAAAc5bbbb1",
+      "author": {"login": "bob"},
+      "authorAssociation": "MEMBER",
+      "body": "Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the delay can overflow for large attempt counts.",
+      "submittedAt": "2026-12-10T14:12:00Z",
+      "includesCreatedEdit": false,
+      "reactionGroups": [],
+      "state": "CHANGES_REQUESTED",
+      "commit": {"oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"}
+    }
+  ],
+  "mergeStateStatus": "BLOCKED",
+  "mergeable": "MERGEABLE",
+  "mergedAt": null,
+  "number": 42,
+  "reviewDecision": "CHANGES_REQUESTED",
+  "reviewRequests": [
+    {"__typename": "User", "login": "bob"},
+    {"__typename": "Team", "name": "Core", "slug": "acme/core"}
+  ],
+  "reviews": [
+    {
+      "id": "PRR_kwDOAAAAAc5bbbb1",
+      "author": {"login": "bob"},
+      "authorAssociation": "MEMBER",
+      "body": "Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the delay can overflow for large attempt counts.",
+      "submittedAt": "2026-12-10T14:12:00Z",
+      "includesCreatedEdit": false,
+      "reactionGroups": [],
+      "state": "CHANGES_REQUESTED",
+      "commit": {"oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"}
+    },
+    {
+      "id": "PRR_kwDOAAAAAc5bbbb2",
+      "author": {"login": "alice"},
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": "2026-12-10T15:01:00Z",
+      "includesCreatedEdit": false,
+      "reactionGroups": [],
+      "state": "COMMENTED",
+      "commit": {"oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"}
+    },
+    {
+      "id": "PRR_kwDOAAAAAc5bbbb3",
+      "author": {"login": "carol"},
+      "authorAssociation": "MEMBER",
+      "body": "",
+      "submittedAt": "2026-12-11T09:30:00Z",
+      "includesCreatedEdit": false,
+      "reactionGroups": [],
+      "state": "APPROVED",
+      "commit": {"oid": "2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e"}
+    }
+  ],
+  "state": "OPEN",
+  "statusCheckRollup": [
+    {"__typename": "CheckRun", "completedAt": "2026-12-13T16:03:10Z", "conclusion": "SUCCESS", "detailsUrl": "https://github.com/acme/rocket/actions/runs/1/job/11", "name": "test (ubuntu-latest)", "startedAt": "2026-12-13T15:59:02Z", "status": "COMPLETED", "workflowName": "CI"},
+    {"__typename": "CheckRun", "completedAt": "2026-12-13T16:04:40Z", "conclusion": "SUCCESS", "detailsUrl": "https://github.com/acme/rocket/actions/runs/1/job/12", "name": "test (macos-latest)", "startedAt": "2026-12-13T15:59:02Z", "status": "COMPLETED", "workflowName": "CI"},
+    {"__typename": "CheckRun", "completedAt": "2026-12-13T16:00:31Z", "conclusion": "FAILURE", "detailsUrl": "https://github.com/acme/rocket/actions/runs/1/job/13", "name": "clippy", "startedAt": "2026-12-13T15:59:02Z", "status": "COMPLETED", "workflowName": "CI"},
+    {"__typename": "CheckRun", "completedAt": null, "conclusion": "", "detailsUrl": "https://github.com/acme/rocket/actions/runs/2/job/21", "name": "bench", "startedAt": "2026-12-13T15:59:05Z", "status": "IN_PROGRESS", "workflowName": "Benchmarks"},
+    {"__typename": "StatusContext", "context": "codecov/patch", "startedAt": "2026-12-13T16:05:00Z", "state": "SUCCESS", "targetUrl": "https://codecov.example.com/acme/rocket/pull/42"}
+  ],
+  "title": "Retry failed requests with exponential backoff",
+  "updatedAt": "2026-12-13T16:05:00Z",
+  "url": "https://github.com/acme/rocket/pull/42"
+}

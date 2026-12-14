@@ -1,0 +1,123 @@
+{
+  "data": {
+    "repository": {
+      "pullRequest": {
+        "reviewThreads": {
+          "pageInfo": {"hasNextPage": false, "endCursor": "Y3Vyc29yOjQ="},
+          "nodes": [
+            {
+              "id": "PRRT_kwDOAAAAAc5cccc1",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "src/retry.rs",
+              "line": 33,
+              "startLine": null,
+              "originalLine": 33,
+              "diffSide": "RIGHT",
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd1",
+                    "databaseId": 2001,
+                    "author": {"login": "bob"},
+                    "body": "`jitter()` isn't defined anywhere in this crate, so this won't compile.",
+                    "createdAt": "2026-12-10T14:10:00Z",
+                    "diffHunk": "@@ -0,0 +1,39 @@\n+use std::future::Future;\n+                Err(e) if attempt < self.attempts && e.is_retryable() => {\n+                    let delay = self.base_delay * 2u32.pow(attempt);\n+                    tokio::time::sleep(delay + jitter()).await;",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb1"}
+                  },
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd2",
+                    "databaseId": 2002,
+                    "author": {"login": "alice"},
+                    "body": "Good catch, it was in my stash. Added it in 3c4d5e6.",
+                    "createdAt": "2026-12-10T15:01:00Z",
+                    "diffHunk": "@@ -0,0 +1,39 @@\n+                    tokio::time::sleep(delay + jitter()).await;",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb2"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDOAAAAAc5cccc2",
+              "isResolved": true,
+              "isOutdated": false,
+              "path": "src/retry.rs",
+              "line": 32,
+              "startLine": null,
+              "originalLine": 32,
+              "diffSide": "RIGHT",
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd3",
+                    "databaseId": 2003,
+                    "author": {"login": "bob"},
+                    "body": "`2u32.pow(attempt)` panics in debug builds once `attempt` reaches 32.",
+                    "createdAt": "2026-12-10T14:11:00Z",
+                    "diffHunk": "@@ -0,0 +1,39 @@\n+                    let delay = self.base_delay * 2u32.pow(attempt);",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb1"}
+                  },
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd4",
+                    "databaseId": 2004,
+                    "author": {"login": "alice"},
+                    "body": "Switched to `checked_pow` with a cap.",
+                    "createdAt": "2026-12-13T15:59:00Z",
+                    "diffHunk": "@@ -0,0 +1,39 @@\n+                    let delay = self.base_delay * 2u32.pow(attempt);",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb9"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDOAAAAAc5cccc3",
+              "isResolved": false,
+              "isOutdated": false,
+              "path": "src/client.rs",
+              "line": 21,
+              "startLine": null,
+              "originalLine": 21,
+              "diffSide": "RIGHT",
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd5",
+                    "databaseId": 2005,
+                    "author": {"login": "carol"},
+                    "body": "Not blocking: a `RetryPolicy::builder()` might read better than `with_retry(RetryPolicy { .. })` once there are more knobs.",
+                    "createdAt": "2026-12-11T09:29:00Z",
+                    "diffHunk": "@@ -12,21 +14,30 @@ impl Client {\n+    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb3"}
+                  }
+                ]
+              }
+            },
+            {
+              "id": "PRRT_kwDOAAAAAc5cccc4",
+              "isResolved": false,
+              "isOutdated": true,
+              "path": "README.md",
+              "line": null,
+              "startLine": null,
+              "originalLine": 16,
+              "diffSide": "RIGHT",
+              "comments": {
+                "nodes": [
+                  {
+                    "id": "PRRC_kwDOAAAAAc5dddd6",
+                    "databaseId": 2006,
+                    "author": {"login": "bob"},
+                    "body": "Worth saying that only idempotent requests are retried.",
+                    "createdAt": "2026-12-10T14:09:00Z",
+                    "diffHunk": "@@ -12,6 +12,10 @@\n+## Retries\n+\n+Requests that fail are retried up to three times.",
+                    "pullRequestReview": {"id": "PRR_kwDOAAAAAc5bbbb1"}
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

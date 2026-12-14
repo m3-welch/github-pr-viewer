@@ -1,0 +1,125 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 3b18e51..a8c2f0d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -8,3 +8,4 @@ edition = "2021"
+ [dependencies]
+ reqwest = { version = "0.12", features = ["json"] }
+ tokio = { version = "1", features = ["full"] }
++rand = "0.8"
+diff --git a/README.md b/README.md
+index 9daeafb..5b7b2c1 100644
+--- a/README.md
++++ b/README.md
+@@ -12,6 +12,12 @@ let client = Client::new("https://api.example.com");
+ let user = client.get_user(42).await?;
+ ```
+ 
++## Retries
++
++Requests that fail with a 5xx status or a connection error are retried up to
++three times, waiting 100 ms, 200 ms and 400 ms (plus jitter). Use
++`Client::with_retry(RetryPolicy::none())` to turn this off.
++
+ ## License
+ 
+ MIT
+diff --git a/src/client.rs b/src/client.rs
+index 7c4d0aa..e21f9b3 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -1,10 +1,12 @@
+ use reqwest::{Response, StatusCode};
+ 
++use crate::retry::RetryPolicy;
+ use crate::Error;
+ 
+ pub struct Client {
+     base: String,
+     http: reqwest::Client,
++    retry: RetryPolicy,
+ }
+ 
+ impl Client {
+@@ -12,21 +14,30 @@ impl Client {
+         Client {
+             base: base.into(),
+             http: reqwest::Client::new(),
++            retry: RetryPolicy::default(),
+         }
+     }
+ 
++    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {
++        self.retry = retry;
++        self
++    }
++
+     async fn send(&self, path: &str) -> Result<Response, Error> {
+         let url = format!("{}/{}", self.base, path);
+-        let resp = self.http.get(&url).send().await?;
+-        if resp.status() == StatusCode::OK {
+-            Ok(resp)
+-        } else {
+-            Err(Error::Status(resp.status()))
+-        }
++        self.retry
++            .run(|| async {
++                let resp = self.http.get(&url).send().await?;
++                match resp.status() {
++                    StatusCode::OK => Ok(resp),
++                    s => Err(Error::Status(s)),
++                }
++            })
++            .await
+     }
+ 
+     pub async fn get_user(&self, id: u64) -> Result<User, Error> {
+         let resp = self.send(&format!("users/{id}")).await?;
+         Ok(resp.json().await?)
+     }
+ }
+diff --git a/src/retry.rs b/src/retry.rs
+new file mode 100644
+index 0000000..4f1d2e7
+--- /dev/null
++++ b/src/retry.rs
+@@ -0,0 +1,39 @@
++use std::future::Future;
++use std::time::Duration;
++
++use crate::Error;
++
++#[derive(Debug, Clone)]
++pub struct RetryPolicy {
++    pub attempts: u32,
++    pub base_delay: Duration,
++}
++
++impl Default for RetryPolicy {
++    fn default() -> Self {
++        RetryPolicy { attempts: 3, base_delay: Duration::from_millis(100) }
++    }
++}
++
++impl RetryPolicy {
++    pub fn none() -> Self {
++        RetryPolicy { attempts: 0, ..Self::default() }
++    }
++
++    pub async fn run<T, F, Fut>(&self, mut f: F) -> Result<T, Error>
++    where
++        F: FnMut() -> Fut,
++        Fut: Future<Output = Result<T, Error>>,
++    {
++        let mut attempt = 0;
++        loop {
++            match f().await {
++                Err(e) if attempt < self.attempts && e.is_retryable() => {
++                    let delay = self.base_delay * 2u32.pow(attempt);
++                    tokio::time::sleep(delay + jitter()).await;
++                    attempt += 1;
++                }
++                other => return other,
++            }
++        }
++    }

@@ -1,0 +1,36 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 32)"
+---
+ Retry failed requests with exponential backoff #42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  C╭ Keys ──────────────────────────────────────────────────────────────────╮
+ A │Everywhere                                                              │
+   │  ↑↓ / j k              move                                            │
+   │  PgUp PgDn, Ctrl+U/D   page                                            │
+   │  g / G                 top / bottom                                    │rr…
+   │  r                     refresh from GitHub                             │
+   │  ? / q                 help / quit                                     │
+   │Pull request list                                                       │
+   │  Enter                 open the pull request                           │
+   │  s                     open → merged → closed → all                    │
+   │Pull request                                                            │
+   │  Tab, Shift+Tab, 1-4   switch tab                                      │
+   │  Esc                   back                                            │ab…
+   │  c                     comment (in a diff: on the line)                │mp…
+   │  R                     submit a review: approve, changes, comment      │
+   │  a                     reply to the selected review thread             │
+   │  x                     resolve or unresolve that thread                │
+   │  Enter                 show/hide resolved threads; open a file's diff  │
+   │  w                     open in the browser                             │'t
+   │Diff                                                                    │
+   │  v                     start/stop a line range for a comment           │
+   │  n / p                 next / previous hunk                            │
+   │  [ / ]                 previous / next file                            │
+   │Composer                                                                │
+   │  Ctrl+S                finish, then y to send                          │
+   │  Esc                   nothing is lost; Ctrl+C discards                │
+   ╰────────────────────────────────────────────────────────────────────────╯
+         38 +         }
+         39 +     }
+ ↑↓ lines · c comment · v range · a reply · x resolve · [ ] file · n/p hunk · …

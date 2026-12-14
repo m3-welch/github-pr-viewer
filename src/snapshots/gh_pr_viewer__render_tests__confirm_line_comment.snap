@@ -1,0 +1,28 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 24)"
+---
+ Retry failed requests with exponential backoff #42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ A src/retry.rs  +39 −0  file 4/4
+      ╭ Comment on src/retry.rs:34 ──────────────────────────────────────╮
+      │                     attempt += 1;                                │
+      │ Off by one?                                                      │
+      │                                                                  │
+      │                                                                  │
+      │                                                                  │tryab…
+      │                                                                  │ttemp…
+      │                                                                  │
+      │                                                                  │it;
+      │                                                                  │
+      │                                                                  │
+      │                                                                  │won't
+      │                                                                  │
+      │ Comment on src/retry.rs:34 in acme/rocket#42?                    │
+      │ y send   n/Esc keep editing                                      │
+      ╰──────────────────────────────────────────────────────────────────╯
+         34 +                     attempt += 1;
+         35 +                 }
+         36 +                 other => return other,
+ ↑↓ lines · c comment · v range · a reply · x resolve · [ ] file · n/p hunk · …

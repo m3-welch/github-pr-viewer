@@ -1,0 +1,6 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 39, 9)"
+---
+needs ≥40x10
+(now 39x9)

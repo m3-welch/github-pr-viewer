@@ -1,0 +1,16 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 12)"
+---
+ GitHub · Pull requests · open (0)
+────────────────────────────────────────────────────────────────────────────────
+ `gh` not found. Install the GitHub CLI (https://cli.github.com) and run `gh
+ auth login`.
+
+ Run this inside a GitHub repository checkout, or pass -R OWNER/REPO.
+
+
+
+
+
+ ↑↓ select · Enter open · s state · r refresh · ? help · q quit

@@ -1,0 +1,18 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 14)"
+---
+ Retry failed requests with exponential backoff #42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ 5 checks · 3 successful, 1 failing, 1 in progress, 0 skipped
+ ▌ ✓ CI / test (ubuntu-latest)                                            4m 8s
+   ✓ CI / test (macos-latest)                                            5m 38s
+   ✗ CI / clippy                                                         1m 29s
+   ● Benchmarks / bench
+   ✓ codecov/patch
+
+
+
+ https://github.com/acme/rocket/actions/runs/1/job/11
+ ↑↓ move · R review · r refresh · w browser · Tab next · Esc back · ? help

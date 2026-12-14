@@ -1,0 +1,16 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 12)"
+---
+ Retry failed requests with exponential backoff #42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ 4 files changed +63 −6   Enter to view the diff and comment on lines
+ ▌ M Cargo.toml                                                           +1 −0
+   M README.md                                                    +6 −0  1 open
+   M src/client.rs                                               +17 −6  1 open
+   A src/retry.rs                                                +39 −0  1 open
+
+
+
+ ↑↓ files · Enter diff · R review · Tab next · Esc back · ? help

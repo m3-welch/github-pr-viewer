@@ -1,0 +1,52 @@
+id = "m3-welch.github-pr-viewer"
+name = "GitHub PR Viewer"
+version = "0.1.0"
+# 0.9.0 resolves relative pane commands against the plugin root, which the
+# pane entries below rely on. Checked against the herdr 0.9.5 docs.
+min_herdr_version = "0.9.0"
+description = "Read and review GitHub pull requests in a pane, like the web PR page, through the gh CLI"
+platforms = ["linux", "macos"]
+
+[[build]]
+command = ["cargo", "build", "--release", "--locked"]
+
+[[panes]]
+id = "viewer"
+title = "Pull requests"
+placement = "split"
+command = ["target/release/gh-pr-viewer"]
+
+[[panes]]
+id = "viewer-popup"
+title = "Pull requests"
+placement = "popup"
+width = "90%"
+height = "85%"
+command = ["target/release/gh-pr-viewer"]
+
+[[actions]]
+id = "open"
+title = "Open pull requests"
+description = "Pull requests of the focused pane's repository, in a split to its right"
+contexts = ["global", "workspace", "pane"]
+command = ["target/release/gh-pr-viewer", "--action", "open"]
+
+[[actions]]
+id = "open-popup"
+title = "Open pull requests (popup)"
+description = "Pull requests of the focused pane's repository, in a popup"
+contexts = ["global", "workspace", "pane"]
+command = ["target/release/gh-pr-viewer", "--action", "open-popup"]
+
+[[actions]]
+id = "open-url"
+title = "Open pull request"
+description = "Open a clicked github.com pull request link in the viewer"
+contexts = ["global"]
+command = ["target/release/gh-pr-viewer", "--action", "open-url"]
+
+[[link_handlers]]
+id = "github-pull"
+title = "Open in PR viewer"
+pattern = "^https://github\\.com/[^/]+/[^/]+/pull/[0-9]+([/?#].*)?$"
+action = "open-url"
