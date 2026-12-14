@@ -1192,7 +1192,7 @@ fn draw_diff(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
             let hl = if ri == pv.diff_cursor {
                 theme::cursor_row()
             } else {
-                Style::default().bg(Color::DarkGray)
+                theme::range_row()
             };
             spans = spans.into_iter().map(|s| s.patch_style(hl)).collect();
         }

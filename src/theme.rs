@@ -1,5 +1,6 @@
-//! Colors, close to GitHub's, using the 16 named terminal colors so the
-//! user's terminal theme decides the exact shades.
+//! Colors, close to GitHub's. Text uses the 16 named terminal colors so the
+//! user's theme decides the shades; selection backgrounds are fixed dark
+//! tints (herdr panes are truecolor) so any text color stays readable.
 
 use ratatui::style::{Color, Modifier, Style};
 
@@ -33,10 +34,17 @@ pub fn purple() -> Style {
     Style::default().fg(Color::Magenta)
 }
 pub fn selected() -> Style {
-    Style::default().bg(Color::DarkGray).fg(Color::White)
+    Style::default()
+        .bg(Color::Rgb(38, 79, 120))
+        .fg(Color::White)
 }
+/// The diff line under the cursor.
 pub fn cursor_row() -> Style {
-    Style::default().add_modifier(Modifier::REVERSED)
+    Style::default().bg(Color::Rgb(38, 79, 120))
+}
+/// Lines in a comment range being marked with `v`.
+pub fn range_row() -> Style {
+    Style::default().bg(Color::Rgb(45, 51, 59))
 }
 pub fn add_row() -> Style {
     Style::default().fg(Color::Green)
