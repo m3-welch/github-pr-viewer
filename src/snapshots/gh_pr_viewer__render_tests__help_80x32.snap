@@ -7,26 +7,26 @@ expression: "render(&mut app, 80, 32)"
   C╭ Keys ──────────────────────────────────────────────────────────────────╮
  A │Everywhere                                                              │
    │  ↑↓ / j k              move                                            │
-   │  PgUp PgDn, Ctrl+U/D   page                                            │
-   │  g / G                 top / bottom                                    │rr…
+   │  PgUp PgDn, Ctrl+U/D   page                                            │rr…
+   │  g / G                 top / bottom                                    │
    │  r                     refresh from GitHub                             │
    │  ? / q                 help / quit                                     │
    │Pull request list                                                       │
    │  Enter                 open the pull request                           │
    │  s                     open → merged → closed → all                    │
    │Pull request                                                            │
-   │  Tab, Shift+Tab, 1-4   switch tab                                      │
-   │  Esc                   back                                            │ab…
-   │  c                     comment (in a diff: on the line)                │mp…
+   │  Tab, Shift+Tab, 1-4   switch tab                                      │ab…
+   │  Esc                   back                                            │mp…
+   │  c                     comment (in a diff: on the line)                │
    │  R                     submit a review: approve, changes, comment      │
-   │  a                     reply to the selected review thread             │
-   │  x                     resolve or unresolve that thread                │
-   │  Enter                 show/hide resolved threads; open a file's diff  │
-   │  w                     open in the browser                             │'t
-   │Diff                                                                    │
-   │  v                     start/stop a line range for a comment           │
-   │  n / p                 next / previous hunk                            │
-   │  [ / ]                 previous / next file                            │
+   │  a                     reply to the selected review thread             │─╮
+   │  x                     resolve or unresolve that thread                │ │
+   │  Enter                 show/hide resolved threads; open a file's diff  │ │
+   │  w                     open in the browser                             │ │
+   │Diff                                                                    │┄┤
+   │  v                     start/stop a line range for a comment           │ │
+   │  n / p                 next / previous hunk                            │ │
+   │  [ / ]                 previous / next file                            │─╯
    │Composer                                                                │
    │  Ctrl+S                finish, then y to send                          │
    │  Esc                   nothing is lost; Ctrl+C discards                │

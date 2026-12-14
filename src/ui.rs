@@ -317,9 +317,20 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
     let mut lines: Vec<Line> = Vec::new();
     let mut ranges = Vec::with_capacity(pv.timeline.len());
     for (i, item) in pv.timeline.iter().enumerate() {
+        // A review's threads hang directly under it; everything else is
+        // separated by a blank line.
+        let attached = matches!(item, Item::ReviewThread(_))
+            && matches!(
+                pv.timeline.get(i.wrapping_sub(1)),
+                Some(Item::Review { .. })
+            );
+        if i > 0 && !attached {
+            lines.push(Line::default());
+        }
         let start = lines.len();
         let sel = i == pv.conv_sel;
-        let body = item_lines(pv, item, w.saturating_sub(2), now);
+        let border = if sel { theme::accent() } else { theme::dim() };
+        let body = item_lines(pv, item, w.saturating_sub(2), now, border);
         let gutter = if sel {
             Span::styled("▌ ", theme::accent())
         } else {
@@ -331,8 +342,8 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
             lines.push(Line::from(spans));
         }
         ranges.push((start, lines.len()));
-        lines.push(Line::default());
     }
+    lines.push(Line::default());
     lines.extend(merge_box(pv, w, now, !wide));
 
     let h = main.height as usize;
@@ -359,30 +370,6 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
     }
 }
 
-fn header_line(
-    icon: Option<(&str, Style)>,
-    who: &str,
-    what: &str,
-    when: &str,
-    now: i64,
-    extra: &str,
-) -> Line<'static> {
-    let mut spans = Vec::new();
-    if let Some((i, s)) = icon {
-        spans.push(Span::styled(format!("{i} "), s));
-    }
-    spans.push(Span::styled(who.to_string(), theme::bold()));
-    spans.push(Span::styled(format!(" {what}"), theme::dim()));
-    let t = ago(when, now);
-    if !t.is_empty() {
-        spans.push(Span::styled(format!(" · {t}"), theme::dim()));
-    }
-    if !extra.is_empty() {
-        spans.push(Span::styled(format!("  {extra}"), theme::dim()));
-    }
-    Line::from(spans)
-}
-
 fn association(a: &str) -> String {
     match a {
         "OWNER" => "Owner".into(),
@@ -405,119 +392,259 @@ fn indent(lines: Vec<Line<'static>>, n: usize) -> Vec<Line<'static>> {
         .collect()
 }
 
-fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64) -> Vec<Line<'static>> {
+/// A row inside a [`card`].
+pub enum Row {
+    Text(Line<'static>),
+    /// A thin rule between comments.
+    Rule,
+}
+
+/// A rounded box with a title in its top border:
+///
+/// ```text
+/// ╭─ alice commented · 4d ago ────── Member ─╮
+/// │ body                                     │
+/// ╰─ a reply · x resolve ────────────────────╯
+/// ```
+///
+/// Body lines must already fit `w - 4` columns.
+pub fn card(
+    title: Vec<Span<'static>>,
+    right: Vec<Span<'static>>,
+    body: Vec<Row>,
+    footer: Vec<Span<'static>>,
+    w: usize,
+    border: Style,
+) -> Vec<Line<'static>> {
+    let w = w.max(12);
+    let span_w = |s: &[Span]| s.iter().map(|x| x.width()).sum::<usize>();
+    let mut out = Vec::with_capacity(body.len() + 2);
+
+    let mut right = right;
+    if 3 + span_w(&title) + 1 + span_w(&right) + 3 > w {
+        right.clear();
+    }
+    let mut top = vec![Span::styled("╭─ ", border)];
+    let mut used = 3;
+    let room = w.saturating_sub(6 + span_w(&right) + if right.is_empty() { 0 } else { 2 });
+    for s in title {
+        let left = room.saturating_sub(used - 3);
+        if left == 0 {
+            break;
+        }
+        let t = truncate(&s.content, left);
+        used += width(&t);
+        top.push(Span::styled(t, s.style));
+    }
+    top.push(Span::styled(" ", border));
+    used += 1;
+    let rw = span_w(&right);
+    let fill = w.saturating_sub(used + rw + if rw > 0 { 3 } else { 0 } + 1);
+    top.push(Span::styled("─".repeat(fill), border));
+    if rw > 0 {
+        top.push(Span::styled(" ", border));
+        top.extend(right);
+        top.push(Span::styled(" ─", border));
+    }
+    top.push(Span::styled("╮", border));
+    out.push(Line::from(top));
+
+    let inner = w - 4;
+    for row in body {
+        match row {
+            Row::Rule => out.push(Line::from(vec![
+                Span::styled("├", border),
+                Span::styled("┄".repeat(w - 2), theme::dim()),
+                Span::styled("┤", border),
+            ])),
+            Row::Text(l) => {
+                let lw = l.width();
+                let mut spans = vec![Span::styled("│ ", border)];
+                spans.extend(l.spans);
+                spans.push(Span::raw(" ".repeat(inner.saturating_sub(lw))));
+                spans.push(Span::styled(" │", border));
+                out.push(Line::from(spans));
+            }
+        }
+    }
+
+    let fw = span_w(&footer);
+    if fw > 0 && fw + 6 <= w {
+        let mut bottom = vec![Span::styled("╰─ ", border)];
+        bottom.extend(footer);
+        bottom.push(Span::styled(
+            format!(" {}╯", "─".repeat(w - 5 - fw)),
+            border,
+        ));
+        out.push(Line::from(bottom));
+    } else {
+        out.push(Line::styled(format!("╰{}╯", "─".repeat(w - 2)), border));
+    }
+    out
+}
+
+fn text_rows(lines: Vec<Line<'static>>) -> Vec<Row> {
+    lines.into_iter().map(Row::Text).collect()
+}
+
+fn who(a: &Option<crate::model::Actor>) -> String {
+    a.as_ref().map(|a| a.name()).unwrap_or("ghost").to_string()
+}
+
+/// "who did-what · when" as spans for a card title or an event line.
+fn byline(
+    icon: Option<(&str, Style)>,
+    who: &str,
+    what: &str,
+    when: &str,
+    now: i64,
+) -> Vec<Span<'static>> {
+    let mut spans = Vec::new();
+    if let Some((i, s)) = icon {
+        spans.push(Span::styled(format!("{i} "), s));
+    }
+    spans.push(Span::styled(who.to_string(), theme::bold()));
+    spans.push(Span::styled(format!(" {what}"), theme::dim()));
+    let t = ago(when, now);
+    if !t.is_empty() {
+        spans.push(Span::styled(format!(" · {t}"), theme::dim()));
+    }
+    spans
+}
+
+/// Lines for one timeline entry. Comments and review bodies are cards;
+/// events without text (an approval, pushed commits) are a single line, like
+/// GitHub's timeline.
+fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64, border: Style) -> Vec<Line<'static>> {
     let pr = &pv.detail.pr;
-    let mut out = Vec::new();
+    let inner = w.saturating_sub(4);
     match item {
         Item::Description => {
-            let who = pr.author.as_ref().map(|a| a.name()).unwrap_or("ghost");
-            out.push(header_line(
-                None,
-                who,
-                "opened this pull request",
-                &pr.created_at,
-                now,
-                "",
-            ));
             let body = if pr.body.trim().is_empty() {
                 vec![Line::styled("No description provided.", theme::dim())]
             } else {
-                markdown(&pr.body, w.saturating_sub(2))
+                markdown(&pr.body, inner)
             };
-            out.extend(indent(body, 2));
+            card(
+                byline(
+                    None,
+                    &who(&pr.author),
+                    "opened this pull request",
+                    &pr.created_at,
+                    now,
+                ),
+                vec![Span::styled("Author", theme::dim())],
+                text_rows(body),
+                vec![],
+                w,
+                border,
+            )
         }
         Item::Comment(i) => {
             let c = &pr.comments[*i];
-            let who = c.author.as_ref().map(|a| a.name()).unwrap_or("ghost");
-            out.push(header_line(
-                None,
-                who,
-                "commented",
-                &c.created_at,
-                now,
-                &association(&c.author_association),
-            ));
-            if c.is_minimized {
+            let body = if c.is_minimized {
                 let why = if c.minimized_reason.is_empty() {
                     String::new()
                 } else {
                     format!(" ({})", c.minimized_reason.to_lowercase())
                 };
-                out.push(Line::styled(
-                    format!("  This comment was hidden{why}."),
+                vec![Line::styled(
+                    format!("This comment was hidden{why}."),
                     theme::dim(),
-                ));
+                )]
             } else {
-                out.extend(indent(markdown(&c.body, w.saturating_sub(2)), 2));
-            }
+                markdown(&c.body, inner)
+            };
+            let assoc = association(&c.author_association);
+            card(
+                byline(None, &who(&c.author), "commented", &c.created_at, now),
+                if assoc.is_empty() {
+                    vec![]
+                } else {
+                    vec![Span::styled(assoc, theme::dim())]
+                },
+                text_rows(body),
+                vec![],
+                w,
+                border,
+            )
         }
         Item::Review { review, threads } => {
             let r = &pr.reviews[*review];
-            let who = r.author.as_ref().map(|a| a.name()).unwrap_or("ghost");
             let (icon, style, what) = theme::review_state(&r.state);
-            out.push(header_line(
+            let title = byline(
                 Some((icon, style)),
-                who,
+                &who(&r.author),
                 what,
                 &r.submitted_at,
                 now,
-                "",
-            ));
-            if !r.body.trim().is_empty() {
-                out.extend(indent(markdown(&r.body, w.saturating_sub(2)), 2));
+            );
+            if r.body.trim().is_empty() {
+                let mut l = title;
+                if !threads.is_empty() {
+                    let n = threads.len();
+                    l.push(Span::styled(
+                        format!(" · {n} conversation{}", if n == 1 { "" } else { "s" }),
+                        theme::dim(),
+                    ));
+                }
+                return vec![Line::from(l)];
             }
-            for &t in threads {
-                out.extend(indent(
-                    thread_lines(
-                        &pv.detail.threads[t],
-                        w.saturating_sub(2),
-                        now,
-                        pv.expanded.contains(&pv.detail.threads[t].id),
-                        true,
-                    ),
-                    2,
-                ));
-            }
+            card(
+                title,
+                vec![],
+                text_rows(markdown(&r.body, inner)),
+                vec![],
+                w,
+                border,
+            )
         }
-        Item::Thread(t) => {
+        Item::ReviewThread(t) => {
             let th = &pv.detail.threads[*t];
-            let who = th
-                .comments
-                .first()
-                .and_then(|c| c.author.as_ref())
-                .map(|a| a.name())
-                .unwrap_or("ghost");
-            out.push(header_line(
-                Some(("◆", theme::dim())),
-                who,
-                "left a review comment",
-                th.created_at(),
-                now,
-                "",
-            ));
-            out.extend(indent(
-                thread_lines(
+            indent(
+                thread_card(
                     th,
-                    w.saturating_sub(2),
+                    w.saturating_sub(4),
                     now,
                     pv.expanded.contains(&th.id),
                     true,
+                    border,
                 ),
-                2,
+                4,
+            )
+        }
+        Item::Thread(t) => {
+            let th = &pv.detail.threads[*t];
+            let mut out = vec![Line::from(byline(
+                Some(("◆", theme::dim())),
+                &who(&th.comments.first().and_then(|c| c.author.clone())),
+                "left a review comment",
+                th.created_at(),
+                now,
+            ))];
+            out.extend(indent(
+                thread_card(
+                    th,
+                    w.saturating_sub(4),
+                    now,
+                    pv.expanded.contains(&th.id),
+                    true,
+                    border,
+                ),
+                4,
             ));
+            out
         }
         Item::Commits(cs) => {
-            let who = pr.commits[cs[0]].author_name();
             let n = cs.len();
             let what = format!("added {n} commit{}", if n == 1 { "" } else { "s" });
-            out.push(header_line(
+            let mut out = vec![Line::from(byline(
                 Some(("◦", theme::dim())),
-                &who,
+                &pr.commits[cs[0]].author_name(),
                 &what,
                 &pr.commits[cs[n - 1]].committed_date,
                 now,
-                "",
-            ));
+            ))];
             for &c in cs {
                 let c = &pr.commits[c];
                 out.push(Line::from(vec![
@@ -525,60 +652,58 @@ fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64) -> Vec<Line<'static>
                     Span::raw(truncate(&c.message_headline, w.saturating_sub(13))),
                 ]));
             }
+            out
         }
     }
-    out
 }
 
-/// A review thread: location, a few lines of the diff it is on, comments.
-pub fn thread_lines(
+/// A review thread as a card: file and line in the title, the diff lines it
+/// is on, then each comment, divided by thin rules. A resolved thread is
+/// one line until expanded.
+pub fn thread_card(
     th: &ReviewThread,
     w: usize,
     now: i64,
     expanded: bool,
     show_hunk: bool,
+    border: Style,
 ) -> Vec<Line<'static>> {
-    let mut out = Vec::new();
+    let n = th.comments.len();
     let mut badges = Vec::new();
     if th.is_resolved {
         badges.push(Span::styled(
-            " Resolved ",
+            "Resolved",
             Style::default().fg(Color::Magenta),
         ));
     }
     if th.is_outdated {
-        badges.push(Span::styled(
-            " Outdated ",
-            Style::default().fg(Color::Yellow),
-        ));
+        if !badges.is_empty() {
+            badges.push(Span::styled(" · ", theme::dim()));
+        }
+        badges.push(Span::styled("Outdated", Style::default().fg(Color::Yellow)));
     }
-    let n = th.comments.len();
     if th.is_resolved && !expanded {
         let mut spans = vec![
-            Span::styled("▸ ", theme::dim()),
-            Span::styled(th.location(), theme::link()),
+            Span::styled("▸ ", border),
+            Span::styled(
+                truncate(&th.location(), w.saturating_sub(40)),
+                theme::link(),
+            ),
+            Span::raw("  "),
         ];
         spans.extend(badges);
         spans.push(Span::styled(
             format!(
-                " {n} comment{} · Enter to show",
+                " · {n} comment{} · Enter to show",
                 if n == 1 { "" } else { "s" }
             ),
             theme::dim(),
         ));
-        out.push(Line::from(spans));
-        return out;
+        return vec![Line::from(spans)];
     }
-    let bar = || Span::styled("│ ", theme::dim());
-    let mut spans = vec![
-        Span::styled("┌ ", theme::dim()),
-        Span::styled(
-            truncate(&th.location(), w.saturating_sub(24)),
-            theme::link(),
-        ),
-    ];
-    spans.extend(badges);
-    out.push(Line::from(spans));
+
+    let inner = w.saturating_sub(4);
+    let mut body = Vec::new();
     if show_hunk {
         if let Some(c) = th.comments.first() {
             let hunk: Vec<&str> = c
@@ -592,40 +717,44 @@ pub fn thread_lines(
                     Some('-') => theme::del_row(),
                     _ => theme::code(),
                 };
-                out.push(Line::from(vec![
-                    bar(),
-                    Span::styled(
-                        truncate(&l.replace('\t', "    "), w.saturating_sub(2)),
-                        style,
-                    ),
-                ]));
+                body.push(Row::Text(Line::styled(
+                    truncate(&l.replace('\t', "    "), inner),
+                    style,
+                )));
+            }
+            if !hunk.is_empty() {
+                body.push(Row::Rule);
             }
         }
     }
-    for c in &th.comments {
-        let who = c
-            .author
-            .as_ref()
-            .map(|a| a.name())
-            .unwrap_or("ghost")
-            .to_string();
-        out.push(Line::from(vec![
-            bar(),
-            Span::styled(who, theme::bold()),
-            Span::styled(format!(" · {}", ago(&c.created_at, now)), theme::dim()),
-        ]));
-        for l in markdown(&c.body, w.saturating_sub(4)) {
-            let mut spans = vec![bar(), Span::raw("  ")];
-            spans.extend(l.spans);
-            out.push(Line::from(spans));
+    for (i, c) in th.comments.iter().enumerate() {
+        if i > 0 {
+            body.push(Row::Rule);
         }
+        body.push(Row::Text(Line::from(
+            byline(None, &who(&c.author), "", &c.created_at, now)
+                .into_iter()
+                .filter(|s| s.content != " ")
+                .collect::<Vec<_>>(),
+        )));
+        body.extend(text_rows(markdown(&c.body, inner)));
     }
-    out.push(Line::styled("└ a reply · x resolve", theme::dim()));
-    if th.is_resolved {
-        out.pop();
-        out.push(Line::styled("└ a reply · x unresolve", theme::dim()));
-    }
-    out
+    let footer = vec![Span::styled(
+        if th.is_resolved {
+            "a reply · x unresolve"
+        } else {
+            "a reply · x resolve"
+        },
+        theme::dim(),
+    )];
+    card(
+        vec![Span::styled(th.location(), theme::link())],
+        badges,
+        body,
+        footer,
+        w,
+        border,
+    )
 }
 
 /// GitHub's box at the end of the conversation: reviews, checks, mergeability.
@@ -1144,12 +1273,13 @@ fn draw_diff(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
         .filter(|t| placed_row(file, t).is_none())
     {
         lines.extend(indent(
-            thread_lines(
+            thread_card(
                 th,
                 w.saturating_sub(4),
                 now,
                 pv.expanded.contains(&th.id),
                 true,
+                theme::dim(),
             ),
             2,
         ));
@@ -1205,12 +1335,17 @@ fn draw_diff(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
             .filter(|t| placed_row(file, t) == Some(ri))
         {
             lines.extend(indent(
-                thread_lines(
+                thread_card(
                     th,
                     w.saturating_sub(4 + 2 * gw),
                     now,
                     pv.expanded.contains(&th.id),
                     false,
+                    if ri == pv.diff_cursor {
+                        theme::accent()
+                    } else {
+                        theme::dim()
+                    },
                 ),
                 2 * gw + 3,
             ));
@@ -1557,4 +1692,31 @@ fn app_describe(app: &App, target: &ComposeTarget) -> String {
         },
     };
     w.describe(repo, pv.number)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn card_lines_are_exactly_as_wide_as_asked() {
+        let s = |t: &str| vec![Span::raw(t.to_string())];
+        for w in [12, 20, 40, 80, 81] {
+            for title in ["", "alice commented · 4d ago", &"x".repeat(100)] {
+                for right in ["", "Author", "Resolved · Outdated"] {
+                    for footer in ["", "a reply · x resolve"] {
+                        let body = vec![Row::Text(Line::raw("hello")), Row::Rule];
+                        let lines = card(s(title), s(right), body, s(footer), w, Style::default());
+                        for l in &lines {
+                            assert_eq!(
+                                l.width(),
+                                w,
+                                "w={w} title={title:?} right={right:?} footer={footer:?}: {l:?}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

@@ -5,16 +5,16 @@ expression: "render(&mut app, 60, 16)"
  Retry failed requests with exponential backoff #42
   Open  alice wants to merge 3 commits into main fr…  +63 −6
   Conv 8 │ Commits 3 │ Checks 5 │ Files 4
-▌ alice opened this pull request · 4d ago
-▌   Sum╭ Submit review ─────────────────────────────╮
-▌      │  a ✓ Approve                               │
-▌   Add│  r ± Request changes                       │
-▌   tra│  c ◆ Comment                               │errors)
-▌   are│                                            │
-▌      │  any other key cancels                     │
-▌   Cha╰────────────────────────────────────────────╯
-▌
-▌   • New `retry` module with `RetryPolicy::run`
-▌   • `Client::send` goes through the policy
-▌   • `Client::with_retry` to override or disable it
+▌ ╭─ alice opened this pull request · 4d ago ───── Author ─╮
+▌ │ Sum╭ Submit review ─────────────────────────────╮      │
+▌ │    │  a ✓ Approve                               │      │
+▌ │ Add│  r ± Request changes                       │      │
+▌ │ tra│  c ◆ Comment                               │      │
+▌ │ err│                                            │      │
+▌ │ jit│  any other key cancels                     │      │
+▌ │    ╰────────────────────────────────────────────╯      │
+▌ │ Changes                                                │
+▌ │                                                        │
+▌ │ • New `retry` module with `RetryPolicy::run`           │
+▌ │ • `Client::send` goes through the policy               │
  ↑↓ items · c comment · R review · a reply · x resolve · T…

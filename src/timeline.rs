@@ -9,11 +9,15 @@ use crate::text::parse_time;
 pub enum Item {
     Description,
     Comment(usize),
-    /// A review and the indexes of the threads it started.
+    /// A review and the indexes of the threads it started. Each of those
+    /// threads follows it as an [`Item::ReviewThread`], so it can be
+    /// selected on its own.
     Review {
         review: usize,
         threads: Vec<usize>,
     },
+    /// A thread shown under the review before it.
+    ReviewThread(usize),
     /// A thread whose review is unknown (or was not returned).
     Thread(usize),
     /// Consecutive commits.
@@ -25,7 +29,7 @@ impl Item {
     pub fn threads(&self) -> Vec<usize> {
         match self {
             Item::Review { threads, .. } => threads.clone(),
-            Item::Thread(t) => vec![*t],
+            Item::Thread(t) | Item::ReviewThread(t) => vec![*t],
             _ => Vec::new(),
         }
     }
@@ -89,7 +93,12 @@ pub fn build(d: &PrDetail) -> Vec<Item> {
             prev.extend(new);
             continue;
         }
+        let threads = match &item {
+            Item::Review { threads, .. } => threads.clone(),
+            _ => Vec::new(),
+        };
         out.push(item);
+        out.extend(threads.into_iter().map(Item::ReviewThread));
     }
     out
 }
@@ -162,6 +171,7 @@ mod tests {
                     review: 0,
                     threads: vec![0]
                 },
+                Item::ReviewThread(0),
                 Item::Comment(0),
                 Item::Review {
                     review: 2,

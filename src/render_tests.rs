@@ -403,10 +403,40 @@ fn enter_expands_a_resolved_thread_in_the_diff() {
 #[ignore]
 fn readme_shots() {
     let mut app = demo_app(Some(42));
-    println!("{}", render(&mut app, 96, 24));
+    while !matches!(
+        app.pr.as_ref().unwrap().timeline[app.pr.as_ref().unwrap().conv_sel],
+        crate::timeline::Item::ReviewThread(0)
+    ) {
+        press(&mut app, "j");
+    }
+    println!("{}", render(&mut app, 96, 30));
     press(&mut app, "G");
     println!("{}", render(&mut app, 96, 22));
     open_file(&mut app, "src/retry.rs");
     cursor_to(&mut app, 33);
     println!("{}", render(&mut app, 96, 22));
+}
+
+#[test]
+fn each_thread_under_a_review_is_its_own_stop() {
+    let (mut app, rec) = recorded_app(false);
+    // j stops on the README.md thread card itself, not just on bob's review
+    while !matches!(
+        app.pr.as_ref().unwrap().timeline[app.pr.as_ref().unwrap().conv_sel],
+        crate::timeline::Item::ReviewThread(3)
+    ) {
+        press(&mut app, "j");
+    }
+    press(&mut app, "a");
+    press(&mut app, "k");
+    ctrl(&mut app, 's');
+    press(&mut app, "y");
+    press(&mut app, "x");
+    press(&mut app, "y");
+    let w = writes(&rec);
+    assert_eq!(
+        w[0].0,
+        "api --method POST repos/acme/rocket/pulls/42/comments/2006/replies --input -"
+    );
+    assert!(w[1].0.ends_with("id=PRRT_kwDOAAAAAc5cccc4"));
 }

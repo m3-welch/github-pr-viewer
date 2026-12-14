@@ -24,19 +24,33 @@ macOS.
  Retry failed requests with exponential backoff #42
   Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
-▌ alice opened this pull request · 4d ago
-▌   Summary
-▌
-▌   Adds a `RetryPolicy` to the HTTP client so that transient failures (5xx responses and
-▌   connection errors) are retried with exponential backoff and jitter.
+  ╭─ dave commented · 4d ago ──────────────────────────────────────────────────── Contributor ─╮
+  │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!         │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+
+  ╭─ ± bob requested changes · 3d ago ─────────────────────────────────────────────────────────╮
+  │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the  │
+  │ delay can overflow for large attempt counts.                                               │
+  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+▌     ╭─ src/retry.rs:33 ──────────────────────────────────────────────────────────────────────╮
+▌     │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {            │
+▌     │ +                    let delay = self.base_delay * 2u32.pow(attempt);                  │
+▌     │ +                    tokio::time::sleep(delay + jitter()).await;                       │
+▌     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+▌     │ bob · 3d ago                                                                           │
+▌     │ `jitter()` isn't defined anywhere in this crate, so this won't compile.                │
+▌     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+▌     │ alice · 3d ago                                                                         │
+▌     │ Good catch, it was in my stash. Added it in 3c4d5e6.                                   │
+▌     ╰─ a reply · x resolve ──────────────────────────────────────────────────────────────────╯
 ```
 
 ```text
-  ◦ alice added 1 commit · 20h ago
-      3c4d5e6 Cap the backoff delay
-▌ alice commented · 19h ago  Member
-▌   @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you take
-▌   another look?
+▌ ╭─ alice commented · 19h ago ─────────────────────────────────────────────────────── Member ─╮
+▌ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you take │
+▌ │ another look?                                                                              │
+▌ ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+
 ──── Merge status ──────────────────────────────────────────────────────────────────────────────
   ± Changes requested
     ✓ carol approved these changes · 3d ago
@@ -58,15 +72,17 @@ line under the cursor:
          30 +             match f().await {
          31 +                 Err(e) if attempt < self.attempts && e.is_retryable() => {
          32 +                     let delay = self.base_delay * 2u32.pow(attempt);
-             ▸ src/retry.rs:32 Resolved  2 comments · Enter to show
+             ▸ src/retry.rs:32  Resolved · 2 comments · Enter to show
          33 +                     tokio::time::sleep(delay + jitter()).await;
-             ┌ src/retry.rs:33
-             │ bob · 3d ago
-             │   `jitter()` isn't defined anywhere in this crate, so this won't compile.
-             │ alice · 3d ago
-             │   Good catch, it was in my stash. Added it in 3c4d5e6.
-             └ a reply · x resolve
+             ╭─ src/retry.rs:33 ──────────────────────────────────────────────────────────────╮
+             │ bob · 3d ago                                                                   │
+             │ `jitter()` isn't defined anywhere in this crate, so this won't compile.        │
+             ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+             │ alice · 3d ago                                                                 │
+             │ Good catch, it was in my stash. Added it in 3c4d5e6.                           │
+             ╰─ a reply · x resolve ──────────────────────────────────────────────────────────╯
          34 +                     attempt += 1;
+         35 +                 }
  ↑↓ lines · c comment · v range · a reply · x resolve · [ ] file · n/p hunk · Esc files
 ```
 

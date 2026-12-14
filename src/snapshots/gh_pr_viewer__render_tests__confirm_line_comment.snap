@@ -10,18 +10,18 @@ expression: "render(&mut app, 80, 24)"
       │                     attempt += 1;                                │
       │ Off by one?                                                      │
       │                                                                  │
-      │                                                                  │
       │                                                                  │tryab…
       │                                                                  │ttemp…
       │                                                                  │
       │                                                                  │it;
-      │                                                                  │
-      │                                                                  │
-      │                                                                  │won't
-      │                                                                  │
-      │ Comment on src/retry.rs:34 in acme/rocket#42?                    │
-      │ y send   n/Esc keep editing                                      │
-      ╰──────────────────────────────────────────────────────────────────╯
+      │                                                                  │────╮
+      │                                                                  │    │
+      │                                                                  │n't │
+      │                                                                  │    │
+      │                                                                  │┄┄┄┄┤
+      │ Comment on src/retry.rs:34 in acme/rocket#42?                    │    │
+      │ y send   n/Esc keep editing                                      │    │
+      ╰──────────────────────────────────────────────────────────────────╯────╯
          34 +                     attempt += 1;
          35 +                 }
          36 +                 other => return other,
