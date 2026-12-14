@@ -5,40 +5,40 @@ expression: "render(&mut app, w, h)"
  Retry failed requests with exponential backoff #42
   Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
-▌ ╭─ alice opened this pull request · 4d ago ─────────────────────────────────── Author ─╮│ Reviewers
-▌ │ Summary                                                                              ││ ✓ carol
-▌ │                                                                                      ││ ± bob ↻
-▌ │ Adds a `RetryPolicy` to the HTTP client so that transient failures (5xx responses    ││ ○ @acme/core
-▌ │ and connection errors) are retried with exponential backoff and jitter.              ││
-▌ │                                                                                      ││ Assignees
-▌ │ Changes                                                                              ││ alice
-▌ │                                                                                      ││
-▌ │ • New `retry` module with `RetryPolicy::run`                                         ││ Labels
-▌ │ • `Client::send` goes through the policy                                             ││  enhancement
-▌ │ • `Client::with_retry` to override or disable it                                     ││  networking
-▌ │                                                                                      ││
-▌ │ Checklist                                                                            ││ Conversations
-▌ │                                                                                      ││ 3 open, 1 resolved
-▌ │ ☑ Tests                                                                              ││
-▌ │ ☑ README updated                                                                     ││
-▌ │ ☐ Changelog entry                                                                    ││
-▌ │                                                                                      ││
-▌ │ Closes #37                                                                           ││
-▌ ╰──────────────────────────────────────────────────────────────────────────────────────╯│
-                                                                                          │
-  ◦ alice added 2 commits · 4d ago                                                        │
-      1a2b3c4 Add RetryPolicy with exponential backoff                                    │
-      2b3c4d5 Route Client::send through the retry policy                                 │
-                                                                                          │
-  ╭─ dave commented · 4d ago ────────────────────────────────────────────── Contributor ─╮│
-  │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!   ││
-  ╰──────────────────────────────────────────────────────────────────────────────────────╯│
-                                                                                          │
-  ╭─ ± bob requested changes · 3d ago ───────────────────────────────────────────────────╮│
-  │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere,    ││
-  │ and the delay can overflow for large attempt counts.                                 ││
-  ╰──────────────────────────────────────────────────────────────────────────────────────╯│
-      ╭─ src/retry.rs:33 ────────────────────────────────────────────────────────────────╮│
-      │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {      ││
-      │ +                    let delay = self.base_delay * 2u32.pow(attempt);            ││
+ ●─╭─ alice opened this pull request · 4d ago ───────────────────────────────── Author ─╮ │ Reviewers
+ ┃ │ Summary                                                                            │ │ ✓ carol
+ ┃ │                                                                                    │ │ ± bob ↻
+ ┃ │ Adds a `RetryPolicy` to the HTTP client so that transient failures (5xx responses  │ │ ○ @acme/core
+ ┃ │ and connection errors) are retried with exponential backoff and jitter.            │ │
+ ┃ │                                                                                    │ │ Assignees
+ ┃ │ Changes                                                                            │ │ alice
+ ┃ │                                                                                    │ │
+ ┃ │ • New `retry` module with `RetryPolicy::run`                                       │ │ Labels
+ ┃ │ • `Client::send` goes through the policy                                           │ │  enhancement
+ ┃ │ • `Client::with_retry` to override or disable it                                   │ │  networking
+ ┃ │                                                                                    │ │
+ ┃ │ Checklist                                                                          │ │ Conversations
+ ┃ │                                                                                    │ │ 3 open, 1 resolved
+ ┃ │ ☑ Tests                                                                            │ │
+ ┃ │ ☑ README updated                                                                   │ │
+ ┃ │ ☐ Changelog entry                                                                  │ │
+ ┃ │                                                                                    │ │
+ ┃ │ Closes #37                                                                         │ │
+ ┃ ╰────────────────────────────────────────────────────────────────────────────────────╯ │
+ │                                                                                        │
+ ○ alice added 2 commits · 4d ago                                                         │
+ │     1a2b3c4 Add RetryPolicy with exponential backoff                                   │
+ │     2b3c4d5 Route Client::send through the retry policy                                │
+ │                                                                                        │
+ ●─╭─ dave commented · 4d ago ──────────────────────────────────────────── Contributor ─╮ │
+ │ │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up! │ │
+ │ ╰────────────────────────────────────────────────────────────────────────────────────╯ │
+ │                                                                                        │
+ ±─╭─ bob requested changes · 3d ago ───────────────────────────────────────────────────╮ │
+ │ │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere,  │ │
+ │ │ and the delay can overflow for large attempt counts.                               │ │
+ │ ╰────────────────────────────────────────────────────────────────────────────────────╯ │
+ ├─────╭─ src/retry.rs:33 ──────────────────────────────────────────────────────────────╮ │
+ │     │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {    │ │
+ │     │ +                    let delay = self.base_delay * 2u32.pow(attempt);          │ │
  ↑↓ items · c comment · R review · a reply · x resolve · Tab next · Esc back · ? help

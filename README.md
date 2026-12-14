@@ -5,8 +5,9 @@ out like the pull request page on github.com. Everything goes through the
 [GitHub CLI](https://cli.github.com) (`gh`): no tokens to configure, and it
 works with whatever account `gh` is logged in to.
 
-- **Conversation**: the description, comments, reviews with their inline
-  threads (resolved threads collapsed, outdated ones marked), pushed commits,
+- **Conversation**: a timeline of the description, comments, reviews with
+  their inline threads (each in its own card, branching off its review;
+  resolved threads collapsed, outdated ones marked), pushed commits,
   and the merge box (review decision, each reviewer's status, checks,
   mergeability). From 100 columns, a sidebar shows reviewers, assignees,
   labels and open conversations.
@@ -24,32 +25,38 @@ macOS.
  Retry failed requests with exponential backoff #42
   Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
-  ╭─ dave commented · 4d ago ──────────────────────────────────────────────────── Contributor ─╮
-  │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!         │
-  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
-
-  ╭─ ± bob requested changes · 3d ago ─────────────────────────────────────────────────────────╮
-  │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the  │
-  │ delay can overflow for large attempt counts.                                               │
-  ╰────────────────────────────────────────────────────────────────────────────────────────────╯
-▌     ╭─ src/retry.rs:33 ──────────────────────────────────────────────────────────────────────╮
-▌     │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {            │
-▌     │ +                    let delay = self.base_delay * 2u32.pow(attempt);                  │
-▌     │ +                    tokio::time::sleep(delay + jitter()).await;                       │
-▌     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
-▌     │ bob · 3d ago                                                                           │
-▌     │ `jitter()` isn't defined anywhere in this crate, so this won't compile.                │
-▌     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
-▌     │ alice · 3d ago                                                                         │
-▌     │ Good catch, it was in my stash. Added it in 3c4d5e6.                                   │
-▌     ╰─ a reply · x resolve ──────────────────────────────────────────────────────────────────╯
+ ○ alice added 2 commits · 4d ago
+ │     1a2b3c4 Add RetryPolicy with exponential backoff
+ │     2b3c4d5 Route Client::send through the retry policy
+ │
+ ●─╭─ dave commented · 4d ago ─────────────────────────────────────────────────── Contributor ─╮
+ │ │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!        │
+ │ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
+ │
+ ±─╭─ bob requested changes · 3d ago ──────────────────────────────────────────────────────────╮
+ │ │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the │
+ │ │ delay can overflow for large attempt counts.                                              │
+ │ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
+ ┣─────╭─ src/retry.rs:33 ─────────────────────────────────────────────────────────────────────╮
+ ┃     │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {           │
+ ┃     │ +                    let delay = self.base_delay * 2u32.pow(attempt);                 │
+ ┃     │ +                    tokio::time::sleep(delay + jitter()).await;                      │
+ ┃     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+ ┃     │ bob · 3d ago                                                                          │
+ ┃     │ `jitter()` isn't defined anywhere in this crate, so this won't compile.               │
+ ┃     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
+ ┃     │ alice · 3d ago                                                                        │
+ ┃     │ Good catch, it was in my stash. Added it in 3c4d5e6.                                  │
+ ┃     ╰─ a reply · x resolve ─────────────────────────────────────────────────────────────────╯
 ```
 
 ```text
-▌ ╭─ alice commented · 19h ago ─────────────────────────────────────────────────────── Member ─╮
-▌ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you take │
-▌ │ another look?                                                                              │
-▌ ╰────────────────────────────────────────────────────────────────────────────────────────────╯
+ │     3c4d5e6 Cap the backoff delay
+ │
+ ●─╭─ alice commented · 19h ago ────────────────────────────────────────────────────── Member ─╮
+ ┃ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you     │
+ ┃ │ take another look?                                                                        │
+ ┃ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
 
 ──── Merge status ──────────────────────────────────────────────────────────────────────────────
   ± Changes requested
@@ -136,7 +143,7 @@ Link clicks need herdr's `ui.mouse_capture` (the default).
 | | `Esc` | back (diff → files → list) |
 | | `c` | comment on the PR (in a diff: on the cursor line) |
 | | `R` | review: `a` approve, `r` request changes, `c` comment |
-| | `a` | reply to the selected thread (in a diff: the thread under the cursor) |
+| | `a` | reply to the selected thread (each thread under a review is its own `j`/`k` stop; in a diff: the thread under the cursor) |
 | | `x` | resolve / unresolve that thread |
 | | `Enter` | show/hide resolved threads; open a file's diff |
 | | `w` | open in the browser |

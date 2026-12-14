@@ -5,24 +5,24 @@ expression: "render(&mut app, 80, 24)"
  Retry failed requests with exponential backoff #42
   Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
-▌ ╭─ alice opened this pull request · 4d ago ───────────────────────── Author ─╮
-▌ │ Su╭ Comment on #42 ──────────────────────────────────────────────────╮     │
-▌ │   │ Ship it                                                          │     │
-▌ │ Ad│ pasted    text                                                   │x    │
-▌ │ re│                                                                  │and  │
-▌ │ ji│                                                                  │     │
-▌ │   │                                                                  │     │
-▌ │ Ch│                                                                  │     │
-▌ │   │                                                                  │     │
-▌ │ • │                                                                  │     │
-▌ │ • │                                                                  │     │
-▌ │ • │                                                                  │     │
-▌ │   │                                                                  │     │
-▌ │ Ch│                                                                  │     │
-▌ │   │──────────────────────────────────────────────────────────────────│     │
-▌ │ ☑ │ Ctrl+S done  Ctrl+C discard  Enter new line                      │     │
-▌ │ ☑ ╰──────────────────────────────────────────────────────────────────╯     │
-▌ │ ☐ Changelog entry                                                          │
-▌ │                                                                            │
-▌ │ Closes #37                                                                 │
+ ●─╭─ alice opened this pull request · 4d ago ──────────────────────── Author ─╮
+ ┃ │ S╭ Comment on #42 ──────────────────────────────────────────────────╮     │
+ ┃ │  │ Ship it                                                          │     │
+ ┃ │ A│ pasted    text                                                   │xx   │
+ ┃ │ r│                                                                  │ and │
+ ┃ │ j│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ C│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ C│                                                                  │     │
+ ┃ │  │──────────────────────────────────────────────────────────────────│     │
+ ┃ │ ☑│ Ctrl+S done  Ctrl+C discard  Enter new line                      │     │
+ ┃ │ ☑╰──────────────────────────────────────────────────────────────────╯     │
+ ┃ │ ☐ Changelog entry                                                         │
+ ┃ │                                                                           │
+ ┃ │ Closes #37                                                                │
  Ctrl+C discards the comment; Ctrl+S sends it

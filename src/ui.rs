@@ -313,7 +313,8 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
     } else {
         (area, None)
     };
-    let w = main.width as usize;
+    // Leave a column between the cards and the sidebar's rule.
+    let w = main.width as usize - usize::from(wide);
     let mut lines: Vec<Line> = Vec::new();
     let mut ranges = Vec::with_capacity(pv.timeline.len());
     for (i, item) in pv.timeline.iter().enumerate() {
@@ -325,22 +326,16 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
                 Some(Item::Review { .. })
             );
         if i > 0 && !attached {
-            lines.push(Line::default());
+            lines.push(Line::from(vec![
+                Span::raw(" "),
+                Span::styled("│", theme::dim()),
+            ]));
         }
         let start = lines.len();
         let sel = i == pv.conv_sel;
         let border = if sel { theme::accent() } else { theme::dim() };
-        let body = item_lines(pv, item, w.saturating_sub(2), now, border);
-        let gutter = if sel {
-            Span::styled("▌ ", theme::accent())
-        } else {
-            Span::raw("  ")
-        };
-        for l in body {
-            let mut spans = vec![gutter.clone()];
-            spans.extend(l.spans);
-            lines.push(Line::from(spans));
-        }
+        let body = item_lines(pv, item, w.saturating_sub(3), now, border);
+        lines.extend(on_spine(body, item_node(pv, item), sel));
         ranges.push((start, lines.len()));
     }
     lines.push(Line::default());
@@ -368,6 +363,82 @@ fn draw_conversation(f: &mut Frame, pv: &mut PrView, area: Rect, now: i64) {
     if let Some(s) = side {
         draw_sidebar(f, pv, s);
     }
+}
+
+/// The mark an item puts on the timeline line: a dot for comments, the
+/// review state for reviews, a small circle for pushed commits, and a branch
+/// for each thread hanging off its review.
+fn item_node(pv: &PrView, item: &Item) -> Option<(&'static str, Style)> {
+    match item {
+        Item::Description | Item::Comment(_) => Some(("●", theme::dim())),
+        Item::Review { review, .. } => {
+            let (icon, style, _) = theme::review_state(&pv.detail.pr.reviews[*review].state);
+            Some((icon, style))
+        }
+        Item::ReviewThread(_) => Some(("├", theme::dim())),
+        Item::Thread(_) => Some(("◆", theme::dim())),
+        Item::Commits(_) => Some(("○", theme::dim())),
+    }
+}
+
+/// Hang an item's lines off the timeline line: its node on the first line
+/// (joined to a card's top border with `─`), the line itself beside the rest.
+/// The selected item's stretch of line is heavy and accented.
+fn on_spine(
+    body: Vec<Line<'static>>,
+    node: Option<(&'static str, Style)>,
+    sel: bool,
+) -> Vec<Line<'static>> {
+    let (bar, bar_style) = if sel {
+        ("┃", theme::accent().add_modifier(Modifier::BOLD))
+    } else {
+        ("│", theme::dim())
+    };
+    let link_style = if sel { theme::accent() } else { theme::dim() };
+    body.into_iter()
+        .enumerate()
+        .map(|(k, mut l)| {
+            let starts_card = |s: Option<&Span>| s.is_some_and(|s| s.content.starts_with('╭'));
+            let (mark, link) = match node {
+                // A branch off the line: draw the indent before the thread
+                // as a line too, into the card's corner.
+                Some(("├", _)) if k == 0 => {
+                    let into_card = starts_card(l.spans.get(1));
+                    if let Some(first) = l.spans.first_mut() {
+                        let n = first.content.chars().count();
+                        if n > 0 && first.content.trim().is_empty() {
+                            let dashes = if into_card { n } else { n - 1 };
+                            *first = Span::styled(
+                                format!("{}{}", "─".repeat(dashes), " ".repeat(n - dashes)),
+                                link_style,
+                            );
+                        }
+                    }
+                    (
+                        Span::styled(if sel { "┣" } else { "├" }, bar_style),
+                        Span::styled("─", link_style),
+                    )
+                }
+                Some((g, st)) if k == 0 => {
+                    let st = if sel {
+                        st.patch(theme::accent()).add_modifier(Modifier::REVERSED)
+                    } else {
+                        st
+                    };
+                    let link = if starts_card(l.spans.first()) {
+                        Span::styled("─", link_style)
+                    } else {
+                        Span::raw(" ")
+                    };
+                    (Span::styled(g, st), link)
+                }
+                _ => (Span::styled(bar, bar_style), Span::raw(" ")),
+            };
+            let mut spans = vec![Span::raw(" "), mark, link];
+            spans.extend(l.spans);
+            Line::from(spans)
+        })
+        .collect()
 }
 
 fn association(a: &str) -> String {
@@ -571,14 +642,8 @@ fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64, border: Style) -> Ve
         }
         Item::Review { review, threads } => {
             let r = &pr.reviews[*review];
-            let (icon, style, what) = theme::review_state(&r.state);
-            let title = byline(
-                Some((icon, style)),
-                &who(&r.author),
-                what,
-                &r.submitted_at,
-                now,
-            );
+            let (_, _, what) = theme::review_state(&r.state);
+            let title = byline(None, &who(&r.author), what, &r.submitted_at, now);
             if r.body.trim().is_empty() {
                 let mut l = title;
                 if !threads.is_empty() {
@@ -616,7 +681,7 @@ fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64, border: Style) -> Ve
         Item::Thread(t) => {
             let th = &pv.detail.threads[*t];
             let mut out = vec![Line::from(byline(
-                Some(("◆", theme::dim())),
+                None,
                 &who(&th.comments.first().and_then(|c| c.author.clone())),
                 "left a review comment",
                 th.created_at(),
@@ -639,7 +704,7 @@ fn item_lines(pv: &PrView, item: &Item, w: usize, now: i64, border: Style) -> Ve
             let n = cs.len();
             let what = format!("added {n} commit{}", if n == 1 { "" } else { "s" });
             let mut out = vec![Line::from(byline(
-                Some(("◦", theme::dim())),
+                None,
                 &pr.commits[cs[0]].author_name(),
                 &what,
                 &pr.commits[cs[n - 1]].committed_date,
