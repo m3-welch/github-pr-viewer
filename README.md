@@ -167,3 +167,12 @@ integration, are in [SPEC.md](SPEC.md).
 2. Tag the bare version on `main` (`0.1.1`, no `v`) and push the tag.
 3. Give the repository the `herdr-plugin` topic so the marketplace lists it.
 4. Recheck `min_herdr_version` if new herdr CLI flags or fields were used.
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
+[MIT license](LICENSE-MIT) at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in this project by you, as defined in the Apache-2.0 license,
+shall be dual licensed as above, without any additional terms or conditions.
