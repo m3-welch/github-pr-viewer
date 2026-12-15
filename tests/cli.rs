@@ -12,7 +12,9 @@ fn tmpdir(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("ghpr-test-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
-    d
+    // The real path: on macOS the temp dir is under /var, a symlink to
+    // /private/var, and a child shell's $PWD reports the resolved path.
+    fs::canonicalize(&d).unwrap()
 }
 
 fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
