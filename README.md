@@ -22,80 +22,18 @@ works with whatever account `gh` is logged in to.
 Status: 0.1.0. herdr ≥ 0.9.0 (checked against the 0.9.5 docs), Linux and
 macOS.
 
-```text
- Retry failed requests with exponential backoff acme/rocket#42
-  Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
-  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
- ○ alice added 2 commits · 4d ago
- │     1a2b3c4 Add RetryPolicy with exponential backoff
- │     2b3c4d5 Route Client::send through the retry policy
- │
- ●─╭─ dave commented · 4d ago ─────────────────────────────────────────────────── Contributor ─╮
- │ │ This would fix the flaky `sync` job we see every Monday. Thanks for picking it up!        │
- │ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
- │
- ±─╭─ bob requested changes · 3d ago ──────────────────────────────────────────────────────────╮
- │ │ Nice approach. Two things before this goes in: `jitter()` isn't defined anywhere, and the │
- │ │ delay can overflow for large attempt counts.                                              │
- │ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
- ┣─────╭─ src/retry.rs:33 ─────────────────────────────────────────────────────────────────────╮
- ┃     │ +                Err(e) if attempt < self.attempts && e.is_retryable() => {           │
- ┃     │ +                    let delay = self.base_delay * 2u32.pow(attempt);                 │
- ┃     │ +                    tokio::time::sleep(delay + jitter()).await;                      │
- ┃     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
- ┃     │ bob · 3d ago                                                                          │
- ┃     │ `jitter()` isn't defined anywhere in this crate, so this won't compile.               │
- ┃     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
- ┃     │ alice · 3d ago                                                                        │
- ┃     │ Good catch, it was in my stash. Added it in 3c4d5e6.                                  │
- ┃     ╰─ a reply · x resolve ─────────────────────────────────────────────────────────────────╯
-```
+![A pull request's conversation: a timeline of comments and reviews, with a review's inline thread selected, and a sidebar of reviewers and labels](docs/screenshots/conversation.png)
 
-```text
- │     3c4d5e6 Cap the backoff delay
- │
- ●─╭─ alice commented · 19h ago ────────────────────────────────────────────────────── Member ─╮
- ┃ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could you     │
- ┃ │ take another look?                                                                        │
- ┃ ╰───────────────────────────────────────────────────────────────────────────────────────────╯
+| | |
+|---|---|
+| ![The pull request list, with the checked-out branch's PR marked](docs/screenshots/list.png) | ![The o prompt with a pasted pull request link](docs/screenshots/open.png) |
+| **The list.** Your branch's PR is marked. | **`o`** opens any PR from a pasted link. |
+| ![A file's diff with review threads under their lines](docs/screenshots/diff.png) | ![Writing a comment on a range of diff lines](docs/screenshots/comment.png) |
+| **Files changed.** Threads sit under their line. | **`v`, `c`** comment on a line or a range. |
+| ![The merge box: review decision, each reviewer, checks and mergeability](docs/screenshots/merge-status.png) | ![The review picker: approve, request changes or comment](docs/screenshots/review.png) |
+| **Merge status**, at the end of the conversation. | **`R`** approves, requests changes or comments. |
 
-──── Merge status ──────────────────────────────────────────────────────────────────────────────
-  ± Changes requested
-    ✓ carol approved these changes · 3d ago
-    ± bob requested changes · 3d ago · re-requested
-    ○ @acme/core review requested
-  ✗ Some checks were not successful
-    3 successful, 1 failing, 1 in progress
-  ○ Merging is blocked
-  Assignees alice
-  Labels  enhancement   networking
-  https://github.com/acme/rocket/pull/42
-```
-
-Files changed → a file. Threads sit under their line; `c` comments on the
-line under the cursor:
-
-```text
- A src/retry.rs  +39 −0  file 4/4
-         30 +             match f().await {
-         31 +                 Err(e) if attempt < self.attempts && e.is_retryable() => {
-         32 +                     let delay = self.base_delay * 2u32.pow(attempt);
-             ▸ src/retry.rs:32  Resolved · 2 comments · Enter to show
-         33 +                     tokio::time::sleep(delay + jitter()).await;
-             ╭─ src/retry.rs:33 ──────────────────────────────────────────────────────────────╮
-             │ bob · 3d ago                                                                   │
-             │ `jitter()` isn't defined anywhere in this crate, so this won't compile.        │
-             ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤
-             │ alice · 3d ago                                                                 │
-             │ Good catch, it was in my stash. Added it in 3c4d5e6.                           │
-             ╰─ a reply · x resolve ──────────────────────────────────────────────────────────╯
-         34 +                     attempt += 1;
-         35 +                 }
- ↑↓ lines · c comment · v range · a reply · x resolve · [ ] file · n/p hunk · Esc files
-```
-
-(Rendered from the built-in demo data, `gh-pr-viewer --demo`; regenerate with
-`cargo test readme_shots -- --ignored --nocapture`.)
+Screenshots use the built-in demo data (`gh-pr-viewer --demo`).
 
 ## Install
 
@@ -211,6 +149,11 @@ cargo run -- --demo            # sample data, no gh or network; writes are dropp
 cargo run -- --dump [--json] [PR] [-R OWNER/REPO]   # print what would be shown (PR: URL, OWNER/REPO#N, N)
 cargo run -- --print-context   # herdr env and the resolved directory
 ```
+
+The screenshots above come from `--demo`. To regenerate them, run
+`scripts/screenshots/run.sh`. It needs Python 3 with `pyte` and `Pillow`, and
+Node with Playwright (Chromium). It drives the app in a pseudo-terminal and
+writes `docs/screenshots/*.png`.
 
 Snapshots live in `src/snapshots/`. After an intended UI change, run
 `INSTA_UPDATE=always cargo test` and review the diff. Fixtures are described in

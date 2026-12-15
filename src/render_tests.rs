@@ -397,26 +397,6 @@ fn enter_expands_a_resolved_thread_in_the_diff() {
     assert!(screen.contains("x unresolve"));
 }
 
-/// Text screenshots for the README:
-/// `cargo test readme_shots -- --ignored --nocapture`
-#[test]
-#[ignore]
-fn readme_shots() {
-    let mut app = demo_app(Some(42));
-    while !matches!(
-        app.pr.as_ref().unwrap().timeline[app.pr.as_ref().unwrap().conv_sel],
-        crate::timeline::Item::ReviewThread(0)
-    ) {
-        press(&mut app, "j");
-    }
-    println!("{}", render(&mut app, 96, 30));
-    press(&mut app, "G");
-    println!("{}", render(&mut app, 96, 22));
-    open_file(&mut app, "src/retry.rs");
-    cursor_to(&mut app, 33);
-    println!("{}", render(&mut app, 96, 22));
-}
-
 #[test]
 fn each_thread_under_a_review_is_its_own_stop() {
     let (mut app, rec) = recorded_app(false);
