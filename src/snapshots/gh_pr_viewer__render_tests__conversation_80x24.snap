@@ -1,0 +1,28 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, w, h)"
+---
+ Retry failed requests with exponential backoff acme/rocket#42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ ●─╭─ alice opened this pull request · 4d ago ──────────────────────── Author ─╮
+ ┃ │ Summary                                                                   │
+ ┃ │                                                                           │
+ ┃ │ Adds a `RetryPolicy` to the HTTP client so that transient failures (5xx   │
+ ┃ │ responses and connection errors) are retried with exponential backoff and │
+ ┃ │ jitter.                                                                   │
+ ┃ │                                                                           │
+ ┃ │ Changes                                                                   │
+ ┃ │                                                                           │
+ ┃ │ • New `retry` module with `RetryPolicy::run`                              │
+ ┃ │ • `Client::send` goes through the policy                                  │
+ ┃ │ • `Client::with_retry` to override or disable it                          │
+ ┃ │                                                                           │
+ ┃ │ Checklist                                                                 │
+ ┃ │                                                                           │
+ ┃ │ ☑ Tests                                                                   │
+ ┃ │ ☑ README updated                                                          │
+ ┃ │ ☐ Changelog entry                                                         │
+ ┃ │                                                                           │
+ ┃ │ Closes #37                                                                │
+ ↑↓ items · c comment · R review · a reply · x resolve · Tab next · Esc back ·…

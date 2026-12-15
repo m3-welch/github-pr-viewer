@@ -1,0 +1,16 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 12)"
+---
+ Retry failed requests with exponential backoff acme/rocket#42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ ▌ 1a2b3c4  Add RetryPolicy with exponential backoff              alice · 4d ago
+   2b3c4d5  Route Client::send through the retry policy           alice · 4d ago
+   3c4d5e6  Cap the backoff delay                                alice · 20h ago
+
+
+
+
+
+ ↑↓ move · R review · r refresh · w browser · Tab next · Esc back · ? help

@@ -1,0 +1,14 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 40, 10)"
+---
+ Retry failed requests with #42
+ exponential backoff
+  Open  alice wants to merge 3 …  +63 −6
+  Conv 8 │ Commits 3 │ Checks 5 │ Files
+ A src/retry…  +39 −0  file 4/4
+         28 +         let mut attempt =…
+         29 +         loop {
+         30 +             match f().awa…
+         31 +                 Err(e) if…
+ ↑↓ lines · c comment · v range · a re…

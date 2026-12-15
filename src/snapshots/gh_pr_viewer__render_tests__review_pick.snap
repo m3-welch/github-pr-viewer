@@ -1,0 +1,20 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 60, 16)"
+---
+ Retry failed requests with exponential acme/rocket#42
+ backoff
+  Open  alice wants to merge 3 commits into main fr…  +63 −6
+  Conv 8 │ Commits 3 │ Checks 5 │ Files 4
+ ●─╭─ a╭ Submit review ─────────────────────────────╮thor ─╮
+ ┃ │ Su│  a ✓ Approve                               │      │
+ ┃ │   │  r ± Request changes                       │      │
+ ┃ │ Ad│  c ◆ Comment                               │      │
+ ┃ │ tr│                                            │      │
+ ┃ │ er│  any other key cancels                     │      │
+ ┃ │ ji╰────────────────────────────────────────────╯      │
+ ┃ │                                                       │
+ ┃ │ Changes                                               │
+ ┃ │                                                       │
+ ┃ │ • New `retry` module with `RetryPolicy::run`          │
+ ↑↓ items · c comment · R review · a reply · x resolve · T…

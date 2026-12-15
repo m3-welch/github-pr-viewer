@@ -1,0 +1,44 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 120, 40)"
+---
+ Retry failed requests with exponential backoff acme/rocket#42
+  Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ │                                                                                        │ Reviewers
+ ├─────╭─ README.md:16 ────────────────────────────────────────────────────── Outdated ─╮ │ ✓ carol
+ │     │ +## Retries                                                                    │ │ ± bob ↻
+ │     │ +                                                                              │ │ ○ @acme/core
+ │     │ +Requests that fail are retried up to three times.                             │ │
+ │     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤ │ Assignees
+ │     │ bob · 3d ago                                                                   │ │ alice
+ │     │ Worth saying that only idempotent requests are retried.                        │ │
+ │     ╰─ a reply · x resolve ──────────────────────────────────────────────────────────╯ │ Labels
+ │                                                                                        │  enhancement
+ ✓ carol approved these changes · 3d ago · 1 conversation                                 │  networking
+ ├─────╭─ src/client.rs:21 ─────────────────────────────────────────────────────────────╮ │
+ │     │ +    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {                 │ │ Conversations
+ │     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤ │ 3 open, 1 resolved
+ │     │ carol · 3d ago                                                                 │ │
+ │     │ Not blocking: a `RetryPolicy::builder()` might read better than                │ │
+ │     │ `with_retry(RetryPolicy { .. })` once there are more knobs.                    │ │
+ │     ╰─ a reply · x resolve ──────────────────────────────────────────────────────────╯ │
+ │                                                                                        │
+ ○ alice added 1 commit · 20h ago                                                         │
+ │     3c4d5e6 Cap the backoff delay                                                      │
+ │                                                                                        │
+ ●─╭─ alice commented · 19h ago ─────────────────────────────────────────────── Member ─╮ │
+ ┃ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could  │ │
+ ┃ │ you take another look?                                                             │ │
+ ┃ ╰────────────────────────────────────────────────────────────────────────────────────╯ │
+                                                                                          │
+──── Merge status ─────────────────────────────────────────────────────────────────────── │
+  ± Changes requested                                                                     │
+    ✓ carol approved these changes · 3d ago                                               │
+    ± bob requested changes · 3d ago · re-requested                                       │
+    ○ @acme/core review requested                                                         │
+  ✗ Some checks were not successful                                                       │
+    3 successful, 1 failing, 1 in progress                                                │
+  ○ Merging is blocked                                                                    │
+  https://github.com/acme/rocket/pull/42                                                  │
+ ↑↓ items · c comment · R review · a reply · x resolve · Tab next · Esc back · ? help

@@ -1,0 +1,28 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 24)"
+---
+ acme/rocket · Pull requests · open (4)
+────────────────────────────────────────────────────────────────────────────────
+▌● Retry failed requests with exponential backoff                          ✗ ±
+▌  #42 by alice · updated 19h ago · alice/retry-backoff · +63 −6  enhancement
+
+ ● Bump tokio from 1.41.1 to 1.42.0                                        ✓ ✓
+   #41 by app/dependabot · updated 2d ago · dependabot/cargo/tokio-1.42.0 · +3…
+
+ ◌ WIP: streaming response bodies                                            ●
+   #39 by carol · updated 4d ago · carol/streaming · +210 −88
+
+ ● Document the default request timeout                                      ○
+   #36 by dave · updated 16d ago · dave/timeout-docs · +12 −1  docs
+
+
+
+
+
+
+
+
+
+
+ ↑↓ select · Enter open · o open link · s state · r refresh · ? help · q quit

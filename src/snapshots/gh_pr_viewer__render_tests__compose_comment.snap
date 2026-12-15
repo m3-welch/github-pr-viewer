@@ -1,0 +1,28 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 24)"
+---
+ Retry failed requests with exponential backoff acme/rocket#42
+  Open  alice wants to merge 3 commits into main from alice/retry-backo…  +63 −6
+  Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
+ ●─╭─ alice opened this pull request · 4d ago ──────────────────────── Author ─╮
+ ┃ │ S╭ Comment on #42 ──────────────────────────────────────────────────╮     │
+ ┃ │  │ Ship it                                                          │     │
+ ┃ │ A│ pasted    text                                                   │xx   │
+ ┃ │ r│                                                                  │ and │
+ ┃ │ j│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ C│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │ •│                                                                  │     │
+ ┃ │  │                                                                  │     │
+ ┃ │ C│                                                                  │     │
+ ┃ │  │──────────────────────────────────────────────────────────────────│     │
+ ┃ │ ☑│ Ctrl+S done  Ctrl+C discard  Enter new line                      │     │
+ ┃ │ ☑╰──────────────────────────────────────────────────────────────────╯     │
+ ┃ │ ☐ Changelog entry                                                         │
+ ┃ │                                                                           │
+ ┃ │ Closes #37                                                                │
+ Ctrl+C discards the comment; Ctrl+S sends it

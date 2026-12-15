@@ -1,0 +1,14 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, w, h)"
+---
+ Retry failed requests with #42
+ exponential backoff
+  Open  alice wants to merge 3 …  +63 −6
+  Conv 8 │ Commits 3 │ Checks 5 │ Files
+ ●─╭─ alice opened this pull request… ─╮
+ ┃ │ Summary                           │
+ ┃ │                                   │
+ ┃ │ Adds a `RetryPolicy` to the HTTP  │
+ ┃ │ client so that transient failures │
+ ↑↓ items · c comment · R review · a r…
