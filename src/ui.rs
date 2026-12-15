@@ -160,30 +160,24 @@ fn draw_list(f: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn label_span(l: &Label) -> Span<'static> {
-    let bg = hex_color(&l.color);
-    let fg = match bg {
-        Some(Color::Rgb(r, g, b))
-            if (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000 < 140 =>
-        {
-            Color::White
+    let style = match hex_color(&l.color) {
+        Some((r, g, b)) => {
+            let dark = (r as u32 * 299 + g as u32 * 587 + b as u32 * 114) / 1000 < 140;
+            let fg = if dark { Color::White } else { Color::Black };
+            Style::default().bg(theme::rgb(r, g, b)).fg(fg)
         }
-        Some(_) => Color::Black,
-        None => Color::Reset,
-    };
-    let style = match bg {
-        Some(bg) => Style::default().bg(bg).fg(fg),
         None => theme::accent(),
     };
     Span::styled(format!(" {} ", l.name), style)
 }
 
-fn hex_color(s: &str) -> Option<Color> {
+fn hex_color(s: &str) -> Option<(u8, u8, u8)> {
     let s = s.trim_start_matches('#');
     if s.len() != 6 {
         return None;
     }
     let p = |i: usize| u8::from_str_radix(&s[i..i + 2], 16).ok();
-    Some(Color::Rgb(p(0)?, p(2)?, p(4)?))
+    Some((p(0)?, p(2)?, p(4)?))
 }
 
 // ---------------------------------------------------------------- PR

@@ -20,15 +20,15 @@ expression: "render(&mut app, 120, 40)"
  │     │ +    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {                 │ │ Conversations
  │     ├┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┤ │ 3 open, 1 resolved
  │     │ carol · 3d ago                                                                 │ │
- │     │ Not blocking: a `RetryPolicy::builder()` might read better than                │ │
- │     │ `with_retry(RetryPolicy { .. })` once there are more knobs.                    │ │
+ │     │ Not blocking: a  RetryPolicy::builder()  might read better than                │ │
+ │     │  with_retry(RetryPolicy { .. })  once there are more knobs.                    │ │
  │     ╰─ a reply · x resolve ──────────────────────────────────────────────────────────╯ │
  │                                                                                        │
  ○ alice added 1 commit · 20h ago                                                         │
  │     3c4d5e6 Cap the backoff delay                                                      │
  │                                                                                        │
  ●─╭─ alice commented · 19h ago ─────────────────────────────────────────────── Member ─╮ │
- ┃ │ @bob pushed a fix for the overflow, and `jitter()` now lives in `retry.rs`. Could  │ │
+ ┃ │ @bob pushed a fix for the overflow, and  jitter()  now lives in  retry.rs . Could  │ │
  ┃ │ you take another look?                                                             │ │
  ┃ ╰────────────────────────────────────────────────────────────────────────────────────╯ │
                                                                                           │

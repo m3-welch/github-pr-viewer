@@ -391,7 +391,7 @@ fn enter_expands_a_resolved_thread_in_the_diff() {
     press(&mut app, "\n");
     let screen = render(&mut app, 100, 30);
     assert!(
-        screen.contains("Switched to `checked_pow` with a cap."),
+        screen.contains("Switched to  checked_pow  with a cap."),
         "{screen}"
     );
     assert!(screen.contains("x unresolve"));

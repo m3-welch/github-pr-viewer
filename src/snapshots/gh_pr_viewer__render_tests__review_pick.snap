@@ -16,5 +16,5 @@ expression: "render(&mut app, 60, 16)"
  ┃ │                                                       │
  ┃ │ Changes                                               │
  ┃ │                                                       │
- ┃ │ • New `retry` module with `RetryPolicy::run`          │
+ ┃ │ • New  retry  module with  RetryPolicy::run           │
  ↑↓ items · c comment · R review · a reply · x resolve · T…

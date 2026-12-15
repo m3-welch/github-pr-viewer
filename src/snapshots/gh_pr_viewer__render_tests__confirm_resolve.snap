@@ -8,15 +8,15 @@ expression: "render(&mut app, 80, 24)"
  ●─╭─ alice opened this pull request · 4d ago ──────────────────────── Author ─╮
  │ │ Summary                                                                   │
  │ │                                                                           │
- │ │ Adds a `RetryPolicy` to the HTTP client so that transient failures (5xx   │
+ │ │ Adds a  RetryPolicy  to the HTTP client so that transient failures (5xx   │
  │ │ responses and connection errors) are retried with exponential backoff and │
  │ │ jitter.                                                                   │
  │ │      ╭ Confirm ─────────────────────────────────────────────────╮         │
  │ │ Chang│ Resolve conversation in acme/rocket#42?                  │         │
  │ │      │ src/retry.rs:33                                          │         │
  │ │ • New│                                                          │         │
- │ │ • `Cl│ y yes   any other key no                                 │         │
- │ │ • `Cl╰──────────────────────────────────────────────────────────╯         │
+ │ │ •  Cl│ y yes   any other key no                                 │         │
+ │ │ •  Cl╰──────────────────────────────────────────────────────────╯         │
  │ │                                                                           │
  │ │ Checklist                                                                 │
  │ │                                                                           │
