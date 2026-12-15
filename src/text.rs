@@ -195,6 +195,15 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
             continue;
         }
         if trimmed.is_empty() {
+            let more_code = in_indented_code
+                && raws[i..]
+                    .iter()
+                    .find(|r| !r.trim().is_empty())
+                    .is_some_and(|r| r.starts_with("    ") || r.starts_with('\t'));
+            if more_code {
+                out.push(code_line("", w));
+                continue;
+            }
             blank_run += 1;
             prev_blank = true;
             if blank_run == 1 && !out.is_empty() {
@@ -271,13 +280,17 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
     out
 }
 
+/// One line of a code block: tinted across the whole width, like GitHub's
+/// grey code box, with the text inset by two columns.
 fn code_line(raw: &str, w: usize) -> Line<'static> {
+    let text = format!(
+        "  {}",
+        truncate(&raw.replace('\t', "    "), w.saturating_sub(3))
+    );
+    let pad = w.saturating_sub(width(&text));
     Line::from(Span::styled(
-        format!(
-            "  {}",
-            truncate(&raw.replace('\t', "    "), w.saturating_sub(2))
-        ),
-        theme::code(),
+        format!("{text}{}", " ".repeat(pad)),
+        theme::code_block(),
     ))
 }
 
@@ -972,11 +985,22 @@ mod tests {
             40,
         );
         let text: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
-        assert_eq!(text, vec!["Summary", "", "☑ done", "  code"]);
+        assert_eq!(
+            text,
+            vec![
+                "Summary",
+                "",
+                "☑ done",
+                &format!("  code{}", " ".repeat(34))
+            ]
+        );
     }
 
     fn plain(body: &str, w: usize) -> Vec<String> {
-        markdown(body, w).iter().map(|l| l.to_string()).collect()
+        markdown(body, w)
+            .iter()
+            .map(|l| l.to_string().trim_end().to_string())
+            .collect()
     }
 
     #[test]
@@ -1087,7 +1111,7 @@ mod tests {
             p(r"\*not italic\* and `unclosed"),
             "*not italic* and `unclosed"
         );
-        assert_eq!(p("``has ` inside``"), " has ` inside ");
+        assert_eq!(p("``has ` inside``"), " has ` inside");
         assert_eq!(p("~~gone~~ <del>also</del>"), "gone also");
     }
 
@@ -1095,16 +1119,33 @@ mod tests {
     fn code_padding_wraps_with_the_code() {
         // the pill's padding never starts or ends a line on its own
         let lines = plain("aaaa `bbbb` cccc", 11);
-        assert_eq!(lines, vec!["aaaa  bbbb ", "cccc"]);
+        assert_eq!(lines, vec!["aaaa  bbbb", "cccc"]);
         let spans = &markdown("aaaa `bbbb` cccc", 11)[0].spans;
         assert_eq!(spans.last().unwrap().style.bg, theme::inline_code().bg);
+    }
+
+    #[test]
+    fn blank_lines_inside_indented_code_stay_tinted() {
+        let lines = markdown("text\n\n    a\n\n    b\n\nafter", 20);
+        let tinted: Vec<bool> = lines
+            .iter()
+            .map(|l| {
+                l.spans
+                    .first()
+                    .is_some_and(|s| s.style == theme::code_block())
+            })
+            .collect();
+        assert_eq!(tinted, vec![false, false, true, true, true, false, false]);
     }
 
     #[test]
     fn indented_code_blocks() {
         let body = "**src/retry.rs:42**\n\n    let d = 2u32.pow(n);\n\n* overflows\n\n    still part of the item\n\ntext";
         let lines = markdown(body, 60);
-        let text: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        let text: Vec<String> = lines
+            .iter()
+            .map(|l| l.to_string().trim_end().to_string())
+            .collect();
         assert_eq!(
             text,
             vec![
@@ -1123,7 +1164,9 @@ mod tests {
             .style
             .add_modifier
             .contains(Modifier::BOLD));
-        assert_eq!(lines[2].spans[0].style, theme::code());
-        assert_ne!(lines[6].spans[0].style, theme::code());
+        // code blocks are tinted across the whole width
+        assert_eq!(lines[2].spans[0].style, theme::code_block());
+        assert_eq!(lines[2].width(), 60);
+        assert_ne!(lines[6].spans[0].style, theme::code_block());
     }
 }
