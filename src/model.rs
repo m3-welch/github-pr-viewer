@@ -499,9 +499,52 @@ pub fn parse_pr_url(url: &str) -> Option<(RepoId, u64)> {
     Some((repo, n))
 }
 
+/// A pull request as a person types or pastes it: a github.com URL,
+/// `OWNER/REPO#N`, `#N` or `N`. The repo is `None` when not given.
+pub fn parse_pr_ref(s: &str) -> Option<(Option<RepoId>, u64)> {
+    let s = s.trim();
+    if let Some((r, n)) = parse_pr_url(s) {
+        return Some((Some(r), n));
+    }
+    if let Some((repo, n)) = s.split_once('#') {
+        let n = n.trim().parse().ok()?;
+        let repo = repo.trim();
+        if repo.is_empty() {
+            return Some((None, n));
+        }
+        if repo.contains(char::is_whitespace) || repo.matches('/').count() != 1 {
+            return None;
+        }
+        return Some((Some(RepoId::parse(repo)?), n));
+    }
+    Some((None, s.parse().ok()?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_pr_refs() {
+        let r = |s| parse_pr_ref(s).map(|(r, n)| (r.map(|r| r.full()), n));
+        assert_eq!(
+            r(" https://github.com/acme/rocket/pull/42 "),
+            Some((Some("acme/rocket".into()), 42))
+        );
+        assert_eq!(r("octo/cli#7"), Some((Some("octo/cli".into()), 7)));
+        assert_eq!(r("#12"), Some((None, 12)));
+        assert_eq!(r("12"), Some((None, 12)));
+        for bad in [
+            "",
+            "abc",
+            "#",
+            "a/b/c#1",
+            "octo#1",
+            "https://github.com/acme/rocket/issues/4",
+        ] {
+            assert_eq!(r(bad), None, "{bad:?}");
+        }
+    }
 
     #[test]
     fn parses_pr_urls() {

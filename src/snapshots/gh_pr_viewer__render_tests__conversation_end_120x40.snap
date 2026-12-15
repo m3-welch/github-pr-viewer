@@ -2,7 +2,7 @@
 source: src/render_tests.rs
 expression: "render(&mut app, 120, 40)"
 ---
- Retry failed requests with exponential backoff #42
+ Retry failed requests with exponential backoff acme/rocket#42
   Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
  │                                                                                        │ Reviewers

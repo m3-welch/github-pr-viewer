@@ -16,13 +16,14 @@ works with whatever account `gh` is logged in to.
 - **Write back**: comment on the PR, submit a review (approve / request
   changes / comment), comment on a diff line or a line range, reply to a
   thread, resolve or unresolve it. Each write is shown and needs a `y` first.
-- Ctrl+click a `github.com/…/pull/N` link in any herdr pane to open it here.
+- **Any PR, from anywhere**: press `o` and paste a link (or `OWNER/REPO#N`, or
+  a number), or Ctrl+click a `github.com/…/pull/N` link in any herdr pane.
 
 Status: 0.1.0. herdr ≥ 0.9.0 (checked against the 0.9.5 docs), Linux and
 macOS.
 
 ```text
- Retry failed requests with exponential backoff #42
+ Retry failed requests with exponential backoff acme/rocket#42
   Open  alice wants to merge 3 commits into main from alice/retry-backoff  +63 −6
   Conversation 8 │ Commits 3 │ Checks 5 │ Files changed 4   ✗
  ○ alice added 2 commits · 4d ago
@@ -115,8 +116,14 @@ herdr plugin action invoke m3-welch.github-pr-viewer.open-popup  # popup
 ```
 
 The repository is taken from the active worktree, else the focused pane's
-directory, else the workspace directory. If the checked-out branch has a PR,
-the list starts on it.
+directory, else the workspace directory. Then:
+
+- If the checked-out branch has a PR, that PR opens. `Esc` goes to the list.
+- Otherwise, the list of the repository's open PRs.
+- To look at any other PR, in this repository or another, press `o` and
+  paste its link (`OWNER/REPO#N` and `#N` work too). It opens once it has
+  loaded; `Esc` then lists that PR's repository. From a shell:
+  `gh-pr-viewer https://github.com/OWNER/REPO/pull/N`.
 
 Keybinding (herdr `config.toml`):
 
@@ -136,6 +143,7 @@ Link clicks need herdr's `ui.mouse_capture` (the default).
 |-------|-----|------|
 | everywhere | `↑↓` / `j k`, `PgUp PgDn`, `g G` | move |
 | | `r` | refresh from GitHub |
+| | `o` | open a PR: paste a link, `OWNER/REPO#N` or `#N` |
 | | `?` / `q` | help / quit |
 | PR list | `Enter` | open |
 | | `s` | open → merged → closed → all |
@@ -200,7 +208,7 @@ herdr plugin action invoke m3-welch.github-pr-viewer.open
 
 cargo test                     # unit, render snapshots (insta), fake gh/herdr CLI tests
 cargo run -- --demo            # sample data, no gh or network; writes are dropped
-cargo run -- --dump [--json] [N | URL] [-R OWNER/REPO]   # print what would be shown
+cargo run -- --dump [--json] [PR] [-R OWNER/REPO]   # print what would be shown (PR: URL, OWNER/REPO#N, N)
 cargo run -- --print-context   # herdr env and the resolved directory
 ```
 

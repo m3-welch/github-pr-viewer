@@ -26,17 +26,21 @@ use ratatui::Terminal;
 
 use crate::app::App;
 use crate::gh::{GhCli, Runner};
-use crate::model::{parse_pr_url, RepoId};
+use crate::model::{parse_pr_ref, RepoId};
 
 const USAGE: &str = "\
 gh-pr-viewer — GitHub pull requests in a herdr pane, via the gh CLI
 
 USAGE:
-    gh-pr-viewer [OPTIONS] [NUMBER | URL]
+    gh-pr-viewer [OPTIONS] [PR]
+
+With no PR: opens the pull request for the checked-out branch if there is
+one, otherwise lists the repository's pull requests.
 
 ARGS:
-    NUMBER            open this pull request
-    URL               https://github.com/OWNER/REPO/pull/N
+    PR                a pull request in any repository:
+                      https://github.com/OWNER/REPO/pull/N, OWNER/REPO#N,
+                      or a number (#N) in the current repository
 
 OPTIONS:
     -R, --repo OWNER/REPO   repository (default: the one in --dir)
@@ -127,16 +131,12 @@ fn real_main() -> Result<()> {
     };
     let mut number = None;
     if let Some(t) = &target {
-        if let Some((r, n)) = parse_pr_url(t) {
-            repo = repo.or(Some(r));
-            number = Some(n);
-        } else {
-            number = Some(
-                t.trim_start_matches('#')
-                    .parse()
-                    .with_context(|| format!("`{t}` is not a PR number or URL"))?,
-            );
-        }
+        let (r, n) = parse_pr_ref(t).with_context(|| {
+            format!("`{t}` is not a pull request: use a URL, OWNER/REPO#N or a number")
+        })?;
+        // A repo in the reference wins over the checkout's; -R wins over both.
+        repo = repo.or(r);
+        number = Some(n);
     }
 
     let (runner, now): (Arc<dyn Runner>, i64) = if args.demo {

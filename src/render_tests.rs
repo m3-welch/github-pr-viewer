@@ -440,3 +440,139 @@ fn each_thread_under_a_review_is_its_own_stop() {
     );
     assert!(w[1].0.ends_with("id=PRRT_kwDOAAAAAc5cccc4"));
 }
+
+/// DemoRunner in a checkout whose branch has `branch_pr` (None: no PR), that
+/// records the calls.
+struct Checkout {
+    branch_pr: Option<u64>,
+    calls: Mutex<Vec<String>>,
+}
+
+impl Runner for Checkout {
+    fn run(&self, args: &[String], stdin: Option<&str>) -> anyhow::Result<String> {
+        self.calls.lock().unwrap().push(args.join(" "));
+        if args.join(" ") == "pr view --json number" {
+            return match self.branch_pr {
+                Some(n) => Ok(format!(r#"{{"number":{n}}}"#)),
+                None => anyhow::bail!("no pull requests found for branch \"main\""),
+            };
+        }
+        DemoRunner.run(args, stdin)
+    }
+}
+
+fn checkout_app(branch_pr: Option<u64>) -> (App, Arc<Checkout>) {
+    let gh = Arc::new(Checkout {
+        branch_pr,
+        calls: Mutex::new(Vec::new()),
+    });
+    let mut app = App::new(gh.clone(), None, None, parse_time(NOW).unwrap());
+    while !app.idle() {
+        app.wait();
+    }
+    (app, gh)
+}
+
+#[test]
+fn starts_on_the_branch_pr() {
+    let (mut app, _) = checkout_app(Some(42));
+    assert_eq!(app.pr.as_ref().map(|p| p.number), Some(42));
+    // Back: the list, with the branch's PR marked and selected.
+    press(&mut app, "\x1b");
+    assert!(app.pr.is_none());
+    assert_eq!(app.list.current, Some(42));
+    assert_eq!(app.list.items[app.list.sel].number, 42);
+}
+
+#[test]
+fn starts_on_the_list_without_a_branch_pr() {
+    let (app, gh) = checkout_app(None);
+    assert!(app.pr.is_none());
+    assert_eq!(app.list.items.len(), 4);
+    // It never tried to load a PR.
+    let calls = gh.calls.lock().unwrap();
+    assert!(
+        !calls.iter().any(|c| c.starts_with("pr view 4")),
+        "{calls:?}"
+    );
+}
+
+#[test]
+fn a_branch_pr_that_wont_load_falls_back_to_the_list() {
+    let (app, _) = checkout_app(Some(7)); // the demo only has #42
+    assert!(app.pr.is_none());
+    assert_eq!(app.list.items.len(), 4);
+    assert!(app.status.as_ref().unwrap().0.contains("Could not load #7"));
+}
+
+#[test]
+fn a_pr_asked_for_wins_over_the_branch_pr() {
+    let gh = Arc::new(Checkout {
+        branch_pr: Some(7),
+        calls: Mutex::new(Vec::new()),
+    });
+    let mut app = App::new(gh, None, Some(42), parse_time(NOW).unwrap());
+    while !app.idle() {
+        app.wait();
+    }
+    assert_eq!(app.pr.as_ref().map(|p| p.number), Some(42));
+}
+
+fn paste(app: &mut App, s: &str) {
+    app.on_paste(s);
+}
+
+#[test]
+fn o_opens_a_pasted_link_from_another_repo() {
+    let (mut app, gh) = checkout_app(None);
+    press(&mut app, "o");
+    paste(&mut app, "https://github.com/octo/cli/pull/42/files");
+    insta::assert_snapshot!("open_prompt_80x12", render(&mut app, 80, 12));
+    press(&mut app, "\n");
+    assert!(app.modal.is_none());
+    assert_eq!(app.repo.as_ref().unwrap().full(), "octo/cli");
+    assert_eq!(app.pr.as_ref().map(|p| p.number), Some(42));
+    assert!(render(&mut app, 80, 24).contains("octo/cli"));
+    // Back goes to that repo's list, not the checkout's.
+    press(&mut app, "\x1b");
+    let calls = gh.calls.lock().unwrap();
+    assert!(
+        calls.last().unwrap().starts_with("pr list -R octo/cli"),
+        "{calls:?}"
+    );
+    assert_eq!(app.list.current, None);
+}
+
+#[test]
+fn o_takes_a_number_or_owner_repo_ref() {
+    let mut app = demo_app(None);
+    press(&mut app, "o#42\n");
+    assert_eq!(app.pr.as_ref().map(|p| p.number), Some(42));
+    assert_eq!(app.repo.as_ref().unwrap().full(), "acme/rocket");
+    press(&mut app, "oocto/cli#42\n");
+    assert_eq!(app.repo.as_ref().unwrap().full(), "octo/cli");
+}
+
+#[test]
+fn o_keeps_you_where_you_were_when_it_fails() {
+    let mut app = demo_app(Some(42));
+    // Not a PR: the prompt stays open with the reason; typing clears it.
+    press(&mut app, "onope\n");
+    match &app.modal {
+        Some(Modal::OpenPr {
+            error: Some(e),
+            input,
+        }) => {
+            assert_eq!(input, "nope");
+            assert!(e.contains("Not a pull request"));
+        }
+        _ => panic!("prompt closed"),
+    }
+    press(&mut app, "\x1b");
+    assert!(app.modal.is_none());
+    // A PR that won't load: same repo, same PR on screen.
+    press(&mut app, "oocto/cli#7\n");
+    assert_eq!(app.repo.as_ref().unwrap().full(), "acme/rocket");
+    assert_eq!(app.pr.as_ref().map(|p| p.number), Some(42));
+    assert!(app.status.as_ref().unwrap().0.contains("Could not load #7"));
+}

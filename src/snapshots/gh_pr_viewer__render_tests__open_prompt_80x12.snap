@@ -1,0 +1,16 @@
+---
+source: src/render_tests.rs
+expression: "render(&mut app, 80, 12)"
+---
+ acme/rocket · Pull requests · open (4)
+────────────────────────────────────────────────────────────────────────────────
+▌● Retry failed requests with exponential backoff                          ✗ ±
+▌  #╭ Open a pull request ─────────────────────────────────────────────────╮t
+    │ › https://github.com/octo/cli/pull/42/files▏                         │
+ ● B│ A URL, OWNER/REPO#N or a number                                      │ ✓
+   #│                                                                      │+3…
+    │ Enter open · Esc cancel                                              │
+ ◌ W╰──────────────────────────────────────────────────────────────────────╯ ●
+   #39 by carol · updated 4d ago · carol/streaming · +210 −88
+
+ ↑↓ select · Enter open · o open link · s state · r refresh · ? help · q quit

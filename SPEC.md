@@ -24,6 +24,8 @@ PR page on github.com, using only the `gh` CLI for data and writes.
 | Line comments | In the plugin's own diff view (Files changed tab). A row maps to `(line, side)`: added/context → RIGHT/new line, deleted → LEFT/old line. `v` marks a range within one hunk. |
 | Async | gh runs on worker threads; results come back over a channel, so the UI never blocks. |
 | herdr | Panes `viewer` (split) and `viewer-popup` (popup); actions `open`, `open-popup`, `open-url`; a link handler routes Ctrl+click on `github.com/…/pull/N` to `open-url`. Actions are headless, so they call `herdr plugin pane open` with `--cwd` and `--env GHPR_DIR=` (worktree → focused pane cwd → workspace cwd). |
+| Start | No PR given: the checked-out branch's PR (`gh pr view --json number`, asked alongside the repo so the list never flashes first), else the open-PR list. If the branch's PR won't load, the list. A PR given (argument, `GHPR_URL`, link click) wins. |
+| Other PRs | `o` takes a URL, `OWNER/REPO#N` or `#N`. The app moves to another repository only once its PR has loaded, so a bad link leaves you where you were; `Esc` then lists that repository. The header shows `OWNER/REPO#N` from 60 columns. |
 | Storage | None yet; nothing writes to the plugin root. |
 
 ## TTT integration (requirement 5)

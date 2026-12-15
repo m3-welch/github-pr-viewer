@@ -190,13 +190,19 @@ fn hex_color(s: &str) -> Option<Color> {
 
 fn draw_pr(f: &mut Frame, app: &mut App, area: Rect) {
     let now = app.now;
+    let repo = app.repo.as_ref().map(|r| r.full()).unwrap_or_default();
     let Some(pv) = app.pr.as_mut() else { return };
     let pr = &pv.detail.pr;
     let w = area.width as usize;
 
-    // header
+    // header: the title, then OWNER/REPO#N (just #N when narrow), since a
+    // PR can come from any repository.
     let mut head: Vec<Line> = Vec::new();
-    let num = format!(" #{}", pr.number);
+    let num = if w >= 60 && !repo.is_empty() {
+        format!(" {repo}#{}", pr.number)
+    } else {
+        format!(" #{}", pr.number)
+    };
     for (i, l) in wrap(&pr.title, w.saturating_sub(width(&num) + 1))
         .into_iter()
         .take(2)
@@ -1458,7 +1464,7 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
         )
     } else {
         let hints = match &app.pr {
-            None => "↑↓ select · Enter open · s state · r refresh · ? help · q quit",
+            None => "↑↓ select · Enter open · o open link · s state · r refresh · ? help · q quit",
             Some(pv) => match pv.tab {
                 Tab::Conversation => "↑↓ items · c comment · R review · a reply · x resolve · Tab next · Esc back · ? help",
                 Tab::Files if pv.diff_open => "↑↓ lines · c comment · v range · a reply · x resolve · [ ] file · n/p hunk · Esc files",
@@ -1498,6 +1504,7 @@ pub const HELP: &[(&str, &str)] = &[
     ("PgUp PgDn, Ctrl+U/D", "page"),
     ("g / G", "top / bottom"),
     ("r", "refresh from GitHub"),
+    ("o", "open a pull request: paste a URL, OWNER/REPO#N or #N"),
     ("? / q", "help / quit"),
     ("Pull request list", ""),
     ("Enter", "open the pull request"),
@@ -1523,6 +1530,39 @@ pub const HELP: &[(&str, &str)] = &[
 fn draw_modal(f: &mut Frame, app: &App, area: Rect) {
     let Some(modal) = &app.modal else { return };
     match modal {
+        Modal::OpenPr { input, error } => {
+            let w = area.width.saturating_sub(4).clamp(30, 72);
+            let r = centered(area, w, 6);
+            // Show the end of a long URL, where the cursor is.
+            let room = (w as usize).saturating_sub(6);
+            let chars: Vec<char> = input.chars().collect();
+            let shown: String = if chars.len() > room {
+                std::iter::once('…')
+                    .chain(chars[chars.len() + 1 - room..].iter().copied())
+                    .collect()
+            } else {
+                input.clone()
+            };
+            let hint = match error {
+                Some(e) => Line::styled(format!(" {e}"), theme::red()),
+                None => Line::styled(" A URL, OWNER/REPO#N or a number", theme::dim()),
+            };
+            let lines = vec![
+                Line::from(vec![
+                    Span::styled(" › ", theme::accent()),
+                    Span::raw(shown),
+                    Span::styled("▏", theme::accent()),
+                ]),
+                hint,
+                Line::default(),
+                Line::styled(" Enter open · Esc cancel", theme::dim()),
+            ];
+            f.render_widget(Clear, r);
+            f.render_widget(
+                Paragraph::new(lines).block(modal_block("Open a pull request".into())),
+                r,
+            );
+        }
         Modal::Help => {
             let r = centered(area, 74, HELP.len() as u16 + 2);
             let lines: Vec<Line> = HELP

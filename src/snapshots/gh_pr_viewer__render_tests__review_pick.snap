@@ -2,19 +2,19 @@
 source: src/render_tests.rs
 expression: "render(&mut app, 60, 16)"
 ---
- Retry failed requests with exponential backoff #42
+ Retry failed requests with exponential acme/rocket#42
+ backoff
   Open  alice wants to merge 3 commits into main fr…  +63 −6
   Conv 8 │ Commits 3 │ Checks 5 │ Files 4
- ●─╭─ alice opened this pull request · 4d ago ──── Author ─╮
- ┃ │ Su╭ Submit review ─────────────────────────────╮      │
- ┃ │   │  a ✓ Approve                               │      │
- ┃ │ Ad│  r ± Request changes                       │      │
- ┃ │ tr│  c ◆ Comment                               │      │
- ┃ │ er│                                            │      │
- ┃ │ ji│  any other key cancels                     │      │
- ┃ │   ╰────────────────────────────────────────────╯      │
+ ●─╭─ a╭ Submit review ─────────────────────────────╮thor ─╮
+ ┃ │ Su│  a ✓ Approve                               │      │
+ ┃ │   │  r ± Request changes                       │      │
+ ┃ │ Ad│  c ◆ Comment                               │      │
+ ┃ │ tr│                                            │      │
+ ┃ │ er│  any other key cancels                     │      │
+ ┃ │ ji╰────────────────────────────────────────────╯      │
+ ┃ │                                                       │
  ┃ │ Changes                                               │
  ┃ │                                                       │
  ┃ │ • New `retry` module with `RetryPolicy::run`          │
- ┃ │ • `Client::send` goes through the policy              │
  ↑↓ items · c comment · R review · a reply · x resolve · T…

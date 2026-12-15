@@ -38,11 +38,10 @@ impl Tab {
 }
 
 pub enum Msg {
-    Repo(Result<RepoId>),
+    /// The checkout's repository, and the PR of its checked-out branch.
+    Repo(Result<RepoId>, Option<u64>),
     List(ListState, Result<Vec<PrSummary>>),
-    /// PR of the checked-out branch.
-    Current(Option<u64>),
-    Pr(u64, Box<Result<PrDetail>>),
+    Pr(RepoId, u64, Box<Result<PrDetail>>),
     Written(Write, Result<()>),
     Info(Result<String>),
 }
@@ -74,6 +73,11 @@ pub enum Modal {
     },
     /// A write without a body (resolve/unresolve), waiting for y/n.
     Confirm(Write),
+    /// "Open a pull request": a URL, OWNER/REPO#N or a number.
+    OpenPr {
+        input: String,
+        error: Option<String>,
+    },
 }
 
 #[derive(Default)]
@@ -254,12 +258,19 @@ impl App {
         match repo {
             Some(r) => app.repo_ready(r),
             None => {
-                // The repo comes from the checkout, so its branch's PR is meaningful.
-                let runner = app.runner.clone();
-                app.spawn(move || Msg::Current(gh::current_branch_pr(runner.as_ref())));
+                // The repo comes from the checkout, so its branch's PR is
+                // meaningful. Ask for both at once, and answer together, so
+                // the list doesn't flash up before the branch's PR opens.
                 app.loading = Some("Finding the GitHub repository…".into());
                 let runner = app.runner.clone();
-                app.spawn(move || Msg::Repo(gh::resolve_repo(runner.as_ref())));
+                app.spawn(move || {
+                    let r = runner.as_ref();
+                    std::thread::scope(|sc| {
+                        let cur = sc.spawn(|| gh::current_branch_pr(r));
+                        let repo = gh::resolve_repo(r);
+                        Msg::Repo(repo, cur.join().ok().flatten())
+                    })
+                });
             }
         }
         app
@@ -291,16 +302,24 @@ impl App {
     }
 
     pub fn open_pr(&mut self, number: u64) {
-        let Some(repo) = self.repo.clone() else {
-            return;
+        if let Some(repo) = self.repo.clone() {
+            self.open_pr_in(repo, number);
+        }
+    }
+
+    /// Load a PR from any repository. The app moves to that repository only
+    /// once the PR has loaded, so a bad link leaves you where you were.
+    pub fn open_pr_in(&mut self, repo: RepoId, number: u64) {
+        let label = if self.repo.as_ref() == Some(&repo) {
+            format!("#{number}")
+        } else {
+            format!("{}#{number}", repo.full())
         };
-        self.loading = Some(format!("Loading #{number}…"));
+        self.loading = Some(format!("Loading {label}…"));
         let runner = self.runner.clone();
         self.spawn(move || {
-            Msg::Pr(
-                number,
-                Box::new(gh::view_pr(runner.as_ref(), &repo, number)),
-            )
+            let res = gh::view_pr(runner.as_ref(), &repo, number);
+            Msg::Pr(repo, number, Box::new(res))
         });
     }
 
@@ -333,11 +352,16 @@ impl App {
 
     fn handle_msg(&mut self, msg: Msg) {
         match msg {
-            Msg::Repo(Ok(r)) => {
+            Msg::Repo(Ok(r), current) => {
                 self.loading = None;
+                self.list.current = current;
+                // No PR asked for: open the branch's, if it has one.
+                if self.pending_open.is_none() {
+                    self.pending_open = current;
+                }
                 self.repo_ready(r);
             }
-            Msg::Repo(Err(e)) => {
+            Msg::Repo(Err(e), _) => {
                 self.loading = None;
                 self.list.error = Some(format!(
                     "{e:#}\n\nRun this inside a GitHub repository checkout, or pass -R OWNER/REPO."
@@ -368,10 +392,16 @@ impl App {
                     Err(e) => self.list.error = Some(format!("{e:#}")),
                 }
             }
-            Msg::Pr(number, res) => {
+            Msg::Pr(repo, number, res) => {
                 self.loading = None;
                 match *res {
                     Ok(detail) => {
+                        if self.repo.as_ref() != Some(&repo) {
+                            // Another repository: its list, not this one's.
+                            self.repo = Some(repo);
+                            self.list = ListView::default();
+                            self.pr = None;
+                        }
                         if let Some(w) = detail.warnings.first() {
                             self.set_status(w.clone(), true);
                         }
@@ -380,7 +410,14 @@ impl App {
                             _ => self.pr = Some(PrView::new(number, detail)),
                         }
                     }
-                    Err(e) => self.set_status(format!("Could not load #{number}: {e:#}"), true),
+                    Err(e) => {
+                        self.set_status(format!("Could not load #{number}: {e:#}"), true);
+                        // Nothing else on screen yet (the branch's PR, or one
+                        // asked for at start): fall back to the list.
+                        if self.pr.is_none() && !self.list.loaded && self.list.state.is_none() {
+                            self.load_list(ListState::Open);
+                        }
+                    }
                 }
             }
             Msg::Written(w, res) => {
@@ -409,15 +446,6 @@ impl App {
                                 confirming: false,
                             });
                         }
-                    }
-                }
-            }
-            Msg::Current(n) => {
-                self.list.current = n;
-                if let Some(i) = n.and_then(|n| self.list.items.iter().position(|p| p.number == n))
-                {
-                    if self.list.sel == 0 {
-                        self.list.sel = i;
                     }
                 }
             }
@@ -476,14 +504,44 @@ impl App {
 
     /// Bracketed paste goes into the composer as text, never as keys.
     pub fn on_paste(&mut self, s: &str) {
-        if let Some(Modal::Compose {
-            area,
-            confirming: false,
-            ..
-        }) = &mut self.modal
-        {
-            area.insert_str(s);
+        match &mut self.modal {
+            Some(Modal::Compose {
+                area,
+                confirming: false,
+                ..
+            }) => area.insert_str(s),
+            Some(Modal::OpenPr { input, error }) => {
+                input.extend(s.chars().filter(|c| !c.is_control()));
+                *error = None;
+            }
+            _ => {}
         }
+    }
+
+    pub fn start_open_prompt(&mut self) {
+        self.modal = Some(Modal::OpenPr {
+            input: String::new(),
+            error: None,
+        });
+    }
+
+    /// Open what was typed in the prompt, or say why not and keep it open.
+    fn submit_open(&mut self, input: String) {
+        let Some((repo, n)) = crate::model::parse_pr_ref(&input) else {
+            self.modal = Some(Modal::OpenPr {
+                error: Some("Not a pull request. Try a URL, OWNER/REPO#N or a number.".into()),
+                input,
+            });
+            return;
+        };
+        let Some(repo) = repo.or_else(|| self.repo.clone()) else {
+            self.modal = Some(Modal::OpenPr {
+                error: Some("No repository here: use a URL or OWNER/REPO#N.".into()),
+                input,
+            });
+            return;
+        };
+        self.open_pr_in(repo, n);
     }
 
     pub fn on_key(&mut self, k: KeyEvent) {
@@ -518,6 +576,21 @@ impl App {
         };
         match modal {
             Modal::Help => {} // any key closes
+            Modal::OpenPr { mut input, .. } => {
+                let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
+                match k.code {
+                    KeyCode::Esc => return,
+                    KeyCode::Enter => return self.submit_open(input),
+                    KeyCode::Char('u') if ctrl => input.clear(),
+                    KeyCode::Backspace => {
+                        input.pop();
+                    }
+                    KeyCode::Char(c) if !ctrl => input.push(c),
+                    _ => {}
+                }
+                // Any edit clears the last error.
+                self.modal = Some(Modal::OpenPr { input, error: None });
+            }
             Modal::ReviewPick => {
                 let kind = match k.code {
                     KeyCode::Char('a') => Some(ReviewKind::Approve),
@@ -639,6 +712,7 @@ impl App {
                 let state = self.list.state.unwrap_or(ListState::Open);
                 self.load_list(state);
             }
+            KeyCode::Char('o') => self.start_open_prompt(),
             _ => {}
         }
     }
@@ -649,6 +723,10 @@ impl App {
         match k.code {
             KeyCode::Char('q') => {
                 self.quit = true;
+                return;
+            }
+            KeyCode::Char('o') => {
+                self.start_open_prompt();
                 return;
             }
             KeyCode::Esc | KeyCode::Char('h') | KeyCode::Backspace => {

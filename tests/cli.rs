@@ -32,6 +32,7 @@ fn run(envs: &[(&str, &str)], args: &[&str]) -> Output {
         "HERDR_PLUGIN_CLICKED_URL",
         "GHPR_URL",
         "GHPR_DIR",
+        "FAKE_BRANCH_PR",
     ] {
         c.env_remove(v);
     }
@@ -181,7 +182,10 @@ fn fake_gh(dir: &Path) -> PathBuf {
 case "$*" in
   "repo view"*) echo '{{"nameWithOwner":"acme/rocket"}}' ;;
   "pr list"*) cat '{fx}/pr_list.json' ;;
-  "pr view --json number") echo '{{"number":41}}' ;;
+  "pr view --json number")
+    # The checked-out branch's PR: FAKE_BRANCH_PR, or none.
+    if [ -n "$FAKE_BRANCH_PR" ]; then echo "{{\"number\":$FAKE_BRANCH_PR}}"
+    else echo 'no pull requests found for branch "main"' >&2; exit 1; fi ;;
   "pr view 42"*) cat '{fx}/pr_view.json' ;;
   "pr diff 42"*) cat '{fx}/pr.diff' ;;
   "api graphql"*) cat '{fx}/review_threads.json' ;;
@@ -216,6 +220,11 @@ fn dump_lists_prs_through_gh_in_the_project_dir() {
     assert!(
         s.contains("#42     CHANGES_REQUESTED Retry failed requests"),
         "{s}"
+    );
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
     );
     let log = fs::read_to_string(d.join("gh.log")).unwrap();
     assert!(
@@ -276,4 +285,52 @@ fn version_and_help() {
     );
     let out = run(&[], &["--help"]);
     assert!(String::from_utf8_lossy(&out.stdout).contains("--action NAME"));
+}
+
+#[test]
+fn dump_opens_the_checked_out_branch_pr() {
+    let d = tmpdir("dumpbranch");
+    let gh = fake_gh(&d);
+    let out = run(
+        &[
+            ("GHPR_GH", gh.to_str().unwrap()),
+            ("GHPR_DIR", d.to_str().unwrap()),
+            ("FAKE_BRANCH_PR", "42"),
+        ],
+        &["--dump"],
+    );
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(s.starts_with("#42 Retry failed requests"), "{s}");
+    let log = fs::read_to_string(d.join("gh.log")).unwrap();
+    assert!(!log.contains("pr list"), "no list needed: {log}");
+}
+
+#[test]
+fn dump_takes_an_owner_repo_ref() {
+    let d = tmpdir("dumpref");
+    let gh = fake_gh(&d);
+    let out = run(
+        &[
+            ("GHPR_GH", gh.to_str().unwrap()),
+            ("GHPR_DIR", d.to_str().unwrap()),
+        ],
+        &["--dump", "acme/rocket#42"],
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let log = fs::read_to_string(d.join("gh.log")).unwrap();
+    assert!(log.contains("pr view 42 -R acme/rocket --json"), "{log}");
+    assert!(!log.contains("repo view"), "the ref names the repo: {log}");
+
+    let out = run(&[("GHPR_GH", gh.to_str().unwrap())], &["--dump", "acme#42"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("is not a pull request"));
 }
