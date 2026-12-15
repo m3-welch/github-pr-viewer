@@ -156,8 +156,10 @@ pub fn strip_html_comments(s: &str) -> String {
     out
 }
 
-/// Render a GitHub markdown body as wrapped, lightly styled lines. Headings
-/// are bold, code blocks and quotes are dimmed, task boxes become ☐/☑.
+/// Render a GitHub markdown body as wrapped, styled lines. Headings are
+/// bold, code blocks and quotes are dimmed, task boxes become ☐/☑, and
+/// inline `**bold**`, `*italic*`, `~~strike~~` and `` `code` `` are styled
+/// (code as a padded pill, like GitHub's, instead of showing backticks).
 /// Inline HTML (which bots like Copilot use heavily: `<details>`, `<sub>`,
 /// `<a>`, entities) is turned into its markdown equivalent first, and
 /// pipe tables are drawn as aligned columns.
@@ -168,6 +170,11 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
     let mut out: Vec<Line<'static>> = Vec::new();
     let mut in_code = false;
     let mut blank_run = 0;
+    // An indented line is code only after a blank line (or more indented
+    // code), and not while it could be the continuation of a list item.
+    let mut prev_blank = true;
+    let mut in_indented_code = false;
+    let mut in_list = false;
     let mut i = 0;
     while i < raws.len() {
         let raw = raws[i];
@@ -178,29 +185,42 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
                 out.push(Line::styled("Suggested change:", theme::dim()));
             }
             in_code = !in_code;
+            prev_blank = false;
+            in_indented_code = false;
             continue;
         }
         if in_code {
-            out.push(Line::from(Span::styled(
-                format!(
-                    "  {}",
-                    truncate(&raw.replace('\t', "    "), w.saturating_sub(2))
-                ),
-                theme::code(),
-            )));
+            out.push(code_line(raw, w));
             blank_run = 0;
             continue;
         }
         if trimmed.is_empty() {
             blank_run += 1;
+            prev_blank = true;
             if blank_run == 1 && !out.is_empty() {
                 out.push(Line::default());
             }
             continue;
         }
+        let indented = raw.starts_with("    ") || raw.starts_with('\t');
+        if indented && (in_indented_code || (prev_blank && !in_list)) {
+            let code = raw
+                .strip_prefix("    ")
+                .or_else(|| raw.strip_prefix('\t'))
+                .unwrap_or(raw);
+            out.push(code_line(code, w));
+            blank_run = 0;
+            prev_blank = false;
+            in_indented_code = true;
+            continue;
+        }
+        let was_blank = prev_blank;
         blank_run = 0;
+        prev_blank = false;
+        in_indented_code = false;
         if is_rule(trimmed) {
             out.push(Line::styled("─".repeat(w.max(1)), theme::dim()));
+            in_list = false;
             continue;
         }
         if trimmed.starts_with('|') && raws.get(i).is_some_and(|n| is_table_separator(n)) {
@@ -211,14 +231,16 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
                 i += 1;
             }
             out.extend(table(&rows, w));
+            in_list = false;
             continue;
         }
+        if is_list_item(trimmed) {
+            in_list = true;
+        } else if was_blank && !indented {
+            in_list = false;
+        }
         let (style, text, prefix): (Style, String, &str) = if let Some(h) = heading(trimmed) {
-            (
-                Style::default().add_modifier(Modifier::BOLD),
-                h.to_string(),
-                "",
-            )
+            (theme::bold(), h.to_string(), "")
         } else if let Some(q) = trimmed.strip_prefix('>') {
             (theme::dim(), q.trim_start().to_string(), "│ ")
         } else if let Some(s) = trimmed.strip_prefix(SUMMARY) {
@@ -233,16 +255,14 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
             let t = bulletize(&t);
             (Style::default(), t, "")
         };
-        let text = inline(&text).replace('\t', "    ");
-        for l in wrap(&text, w.saturating_sub(width(prefix))) {
-            if prefix.is_empty() {
-                out.push(Line::from(Span::styled(l, style)));
-            } else {
-                out.push(Line::from(vec![
-                    Span::styled(prefix.to_string(), theme::dim()),
-                    Span::styled(l, style),
-                ]));
+        let segs = inline(&text.replace('\t', "    "), style);
+        for l in wrap_segs(&segs, w.saturating_sub(width(prefix))) {
+            let mut spans = Vec::new();
+            if !prefix.is_empty() {
+                spans.push(Span::styled(prefix.to_string(), theme::dim()));
             }
+            spans.extend(l);
+            out.push(Line::from(spans));
         }
     }
     while out.last().is_some_and(|l| l.width() == 0) {
@@ -251,15 +271,189 @@ pub fn markdown(body: &str, w: usize) -> Vec<Line<'static>> {
     out
 }
 
+fn code_line(raw: &str, w: usize) -> Line<'static> {
+    Line::from(Span::styled(
+        format!(
+            "  {}",
+            truncate(&raw.replace('\t', "    "), w.saturating_sub(2))
+        ),
+        theme::code(),
+    ))
+}
+
+fn is_list_item(s: &str) -> bool {
+    let digits = s.chars().take_while(char::is_ascii_digit).count();
+    s.starts_with("- ")
+        || s.starts_with("* ")
+        || s.starts_with("+ ")
+        || (digits > 0 && (s[digits..].starts_with(". ") || s[digits..].starts_with(") ")))
+}
+
 /// Marks a line that came from a `<summary>` element.
 const SUMMARY: &str = "\u{1}summary ";
 
-/// Inline markdown that has no terminal styling here: bold markers go,
+/// Stands in for the padding around inline code while wrapping, so the
+/// padding sticks to the code instead of being a place to break.
+const PAD: char = '\u{a0}';
+
+/// A run of text in one style.
+type Seg = (String, Style);
+
+/// Parse inline markdown into styled runs on top of `base`: `**bold**`,
+/// `*italic*` / `_italic_`, `~~strike~~` and `` `code` ``. Links keep only
+/// their text and images become `[alt]`. Markers that don't pair up (a lone
+/// `*`, `snake_case`) stay as written; `\*` escapes.
+fn inline(s: &str, base: Style) -> Vec<Seg> {
+    let s = links(s);
+    let c: Vec<char> = s.chars().collect();
+    let mut out: Vec<Seg> = Vec::new();
+    let mut text = String::new();
+    // bold, italic, strikethrough
+    let mut on = [false; 3];
+    let mods = [Modifier::BOLD, Modifier::ITALIC, Modifier::CROSSED_OUT];
+    let style = |on: &[bool; 3]| {
+        (0..3)
+            .filter(|k| on[*k])
+            .fold(base, |x, k| x.add_modifier(mods[k]))
+    };
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        // escapes
+        if ch == '\\' && c.get(i + 1).is_some_and(|n| n.is_ascii_punctuation()) {
+            text.push(c[i + 1]);
+            i += 2;
+            continue;
+        }
+        // code spans: a run of n backticks up to the next run of exactly n
+        if ch == '`' {
+            let n = c[i..].iter().take_while(|x| **x == '`').count();
+            if let Some(end) = find_backticks(&c, i + n, n) {
+                let mut code: String = c[i + n..end].iter().collect();
+                if code.len() > 2 && code.starts_with(' ') && code.ends_with(' ') {
+                    code = code[1..code.len() - 1].to_string();
+                }
+                push_seg(&mut out, &mut text, style(&on));
+                out.push((
+                    format!("{PAD}{code}{PAD}"),
+                    style(&on).patch(theme::inline_code()),
+                ));
+                i = end + n;
+                continue;
+            }
+            text.extend(&c[i..i + n]);
+            i += n;
+            continue;
+        }
+        let mut matched = false;
+        for (m, k) in [("**", 0), ("__", 0), ("~~", 2), ("*", 1), ("_", 1)] {
+            let ml = m.chars().count();
+            if !c[i..].starts_with(&m.chars().collect::<Vec<_>>()) {
+                continue;
+            }
+            let ok = if on[k] {
+                closes(&c, i, ml, m)
+            } else {
+                opens(&c, i, ml, m) && find_closer(&c, i + ml, m).is_some()
+            };
+            if ok {
+                push_seg(&mut out, &mut text, style(&on));
+                on[k] = !on[k];
+                i += ml;
+                matched = true;
+            }
+            break;
+        }
+        if matched {
+            continue;
+        }
+        text.push(ch);
+        i += 1;
+    }
+    push_seg(&mut out, &mut text, style(&on));
+    out
+}
+
+fn push_seg(out: &mut Vec<Seg>, text: &mut String, style: Style) {
+    if !text.is_empty() {
+        out.push((std::mem::take(text), style));
+    }
+}
+
+fn find_backticks(c: &[char], from: usize, n: usize) -> Option<usize> {
+    let mut j = from;
+    while j < c.len() {
+        if c[j] == '`' {
+            let run = c[j..].iter().take_while(|x| **x == '`').count();
+            if run == n {
+                return Some(j);
+            }
+            j += run;
+        } else {
+            j += 1;
+        }
+    }
+    None
+}
+
+fn is_word(c: Option<&char>) -> bool {
+    c.is_some_and(|c| c.is_alphanumeric())
+}
+
+/// Can the marker `m` at `i` open emphasis? It must be followed by a
+/// non-space, and `_` must not sit inside a word.
+fn opens(c: &[char], i: usize, ml: usize, m: &str) -> bool {
+    let next = c.get(i + ml);
+    let prev = i.checked_sub(1).and_then(|p| c.get(p));
+    next.is_some_and(|n| !n.is_whitespace())
+        && !(m.starts_with('_') && is_word(prev))
+        // `*` / `_` next to another marker char is part of a longer run
+        && next != m.chars().next().as_ref()
+}
+
+fn closes(c: &[char], i: usize, ml: usize, m: &str) -> bool {
+    let prev = i.checked_sub(1).and_then(|p| c.get(p));
+    let next = c.get(i + ml);
+    prev.is_some_and(|p| !p.is_whitespace()) && !(m.starts_with('_') && is_word(next))
+}
+
+fn find_closer(c: &[char], from: usize, m: &str) -> Option<usize> {
+    let mc: Vec<char> = m.chars().collect();
+    let mut j = from;
+    while j < c.len() {
+        if c[j] == '\\' {
+            j += 2;
+            continue;
+        }
+        if c[j] == '`' {
+            let n = c[j..].iter().take_while(|x| **x == '`').count();
+            match find_backticks(c, j + n, n) {
+                Some(e) => j = e + n,
+                None => j += n,
+            }
+            continue;
+        }
+        if c[j..].starts_with(&mc) {
+            // a single marker must not be half of a double one
+            let run = c[j..].iter().take_while(|x| **x == mc[0]).count();
+            if (mc.len() == 1 && run == 1 || mc.len() == 2 && run >= 2)
+                && closes(c, j, mc.len(), m)
+                && j > from
+            {
+                return Some(j);
+            }
+            j += run;
+            continue;
+        }
+        j += 1;
+    }
+    None
+}
+
 /// `[text](url)` keeps its text, `![alt](url)` becomes `[alt]`.
-fn inline(s: &str) -> String {
-    let s = s.replace("**", "");
+fn links(s: &str) -> String {
     let mut out = String::new();
-    let mut rest = s.as_str();
+    let mut rest = s;
     while let Some(open) = rest.find('[') {
         let image = rest[..open].ends_with('!');
         let Some(close) = rest[open..].find("](").map(|c| open + c) else {
@@ -291,6 +485,120 @@ fn inline(s: &str) -> String {
     out
 }
 
+fn seg_width(segs: &[Seg]) -> usize {
+    segs.iter().map(|(t, _)| width(t)).sum()
+}
+
+/// Spans for styled runs, merging neighbours of the same style.
+fn to_spans(segs: Vec<Seg>) -> Vec<Span<'static>> {
+    let mut merged: Vec<Seg> = Vec::new();
+    for (t, st) in segs.into_iter().filter(|(t, _)| !t.is_empty()) {
+        match merged.last_mut() {
+            Some((lt, ls)) if *ls == st => lt.push_str(&t),
+            _ => merged.push((t, st)),
+        }
+    }
+    merged
+        .into_iter()
+        .map(|(t, st)| Span::styled(t.replace(PAD, " "), st))
+        .collect()
+}
+
+/// Greedy word wrap of styled runs to `w` columns, like [`wrap`]: leading
+/// indentation is kept on every line and over-long words are split.
+fn wrap_segs(segs: &[Seg], w: usize) -> Vec<Vec<Span<'static>>> {
+    let w = w.max(1);
+    // words (runs of non-space, possibly in several styles) and the
+    // single spaces between them
+    enum Tok {
+        Word(Vec<Seg>),
+        Space(Style),
+    }
+    let mut toks: Vec<Tok> = Vec::new();
+    let mut indent = 0;
+    let mut leading = true;
+    for (text, st) in segs {
+        for ch in text.chars() {
+            if ch == ' ' {
+                if leading {
+                    indent += 1;
+                } else {
+                    toks.push(Tok::Space(*st));
+                }
+                continue;
+            }
+            leading = false;
+            match toks.last_mut() {
+                Some(Tok::Word(word)) => match word.last_mut() {
+                    Some((t, s)) if s == st => t.push(ch),
+                    _ => word.push((ch.to_string(), *st)),
+                },
+                _ => toks.push(Tok::Word(vec![(ch.to_string(), *st)])),
+            }
+        }
+    }
+    let indent = if indent < w { indent } else { 0 };
+    let mut lines: Vec<Vec<Seg>> = Vec::new();
+    let mut line: Vec<Seg> = Vec::new();
+    let mut lw = 0;
+    let mut spaces: Vec<Seg> = Vec::new();
+    for tok in toks {
+        let word = match tok {
+            Tok::Space(st) => {
+                spaces.push((" ".into(), st));
+                continue;
+            }
+            Tok::Word(word) => word,
+        };
+        let ww = seg_width(&word);
+        let sw = if line.is_empty() { 0 } else { spaces.len() };
+        if line.is_empty() {
+            spaces.clear();
+            if indent > 0 && indent + ww <= w {
+                line.push((" ".repeat(indent), Style::default()));
+                lw = indent;
+            }
+        }
+        if lw + sw + ww <= w {
+            line.append(&mut spaces);
+            line.extend(word);
+            lw += sw + ww;
+            continue;
+        }
+        spaces.clear();
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+            lw = 0;
+            if indent > 0 && indent + ww <= w {
+                line.push((" ".repeat(indent), Style::default()));
+                lw = indent;
+            }
+        }
+        if lw + ww <= w {
+            line.extend(word);
+            lw += ww;
+            continue;
+        }
+        // split a word longer than the width
+        for (text, st) in word {
+            for ch in text.chars() {
+                let cw = ch.width().unwrap_or(0);
+                if lw + cw > w && lw > 0 {
+                    lines.push(std::mem::take(&mut line));
+                    lw = 0;
+                }
+                match line.last_mut() {
+                    Some((t, s)) if *s == st => t.push(ch),
+                    _ => line.push((ch.to_string(), st)),
+                }
+                lw += cw;
+            }
+        }
+    }
+    lines.push(line);
+    lines.into_iter().map(to_spans).collect()
+}
+
 fn is_rule(s: &str) -> bool {
     let s: String = s.chars().filter(|c| *c != ' ').collect();
     s.len() >= 3
@@ -304,39 +612,49 @@ fn is_table_separator(s: &str) -> bool {
     s.starts_with('|') && s.contains('-') && s.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
 }
 
-fn table_cells(row: &str) -> Vec<String> {
+fn table_cells(row: &str) -> Vec<Vec<Seg>> {
     let row = row.trim().trim_start_matches('|');
     let row = row.strip_suffix('|').unwrap_or(row);
-    row.split('|').map(|c| inline(c.trim())).collect()
+    row.split('|')
+        .map(|c| inline(c.trim(), Style::default()))
+        .collect()
 }
 
 /// Aligned columns when they fit in `w`, otherwise one wrapped line per row.
-fn table(rows: &[Vec<String>], w: usize) -> Vec<Line<'static>> {
+fn table(rows: &[Vec<Vec<Seg>>], w: usize) -> Vec<Line<'static>> {
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     let mut widths = vec![0; cols];
     for r in rows {
         for (c, cell) in r.iter().enumerate() {
-            widths[c] = widths[c].max(width(cell));
+            widths[c] = widths[c].max(seg_width(cell));
         }
     }
     let sep = " │ ";
     let total: usize = widths.iter().sum::<usize>() + width(sep) * cols.saturating_sub(1);
     let mut out = Vec::new();
     for (n, r) in rows.iter().enumerate() {
-        let style = if n == 0 {
-            theme::bold()
-        } else {
-            Style::default()
-        };
+        let header = |st: Style| if n == 0 { st.patch(theme::bold()) } else { st };
+        let empty = Vec::new();
         if total <= w {
             let mut spans = Vec::new();
             for (c, cw) in widths.iter().enumerate() {
                 if c > 0 {
                     spans.push(Span::styled(sep, theme::dim()));
                 }
-                let cell = r.get(c).map(String::as_str).unwrap_or("");
-                let pad = if c + 1 == cols { 0 } else { cw - width(cell) };
-                spans.push(Span::styled(format!("{cell}{}", " ".repeat(pad)), style));
+                let cell = r.get(c).unwrap_or(&empty);
+                let cell: Vec<Seg> = cell
+                    .iter()
+                    .map(|(t, st)| (t.clone(), header(*st)))
+                    .collect();
+                let pad = if c + 1 == cols {
+                    0
+                } else {
+                    cw - seg_width(&cell)
+                };
+                spans.extend(to_spans(cell));
+                if pad > 0 {
+                    spans.push(Span::raw(" ".repeat(pad)));
+                }
             }
             out.push(Line::from(spans));
             if n == 0 {
@@ -344,9 +662,14 @@ fn table(rows: &[Vec<String>], w: usize) -> Vec<Line<'static>> {
                 out.push(Line::styled(rule.join("─┼─"), theme::dim()));
             }
         } else {
-            for l in wrap(&r.join(sep), w) {
-                out.push(Line::styled(l, style));
+            let mut joined: Vec<Seg> = Vec::new();
+            for (c, cell) in r.iter().enumerate() {
+                if c > 0 {
+                    joined.push((sep.to_string(), theme::dim()));
+                }
+                joined.extend(cell.iter().map(|(t, st)| (t.clone(), header(*st))));
             }
+            out.extend(wrap_segs(&joined, w).into_iter().map(Line::from));
         }
     }
     out
@@ -416,7 +739,10 @@ fn html_line(line: &str) -> String {
                 | "tbody" | "blockquote" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6",
                 _,
             ) => out.push('\n'),
-            _ => {} // inline formatting: a, b, strong, em, sub, sup, span, ...
+            ("b" | "strong", _) => out.push_str("**"),
+            ("i" | "em", _) => out.push('*'),
+            ("s" | "del" | "strike", _) => out.push_str("~~"),
+            _ => {} // a, sub, sup, span, ...
         }
     }
     out.push_str(&decode_entities(rest));
@@ -685,7 +1011,7 @@ mod tests {
         assert_eq!(
             plain(body, 80),
             vec![
-                "[nitpick] Use `Vec<u8>` here.",
+                "[nitpick] Use  Vec<u8>  here.",
                 "See docs.",
                 "Suggested change:",
                 "  let a = Vec::<u8>::new(); // <b>kept</b>",
@@ -709,5 +1035,95 @@ mod tests {
     fn wide_tables_fall_back_to_rows() {
         let body = "| a | b |\n|---|---|\n| one two three | four |";
         assert_eq!(plain(body, 10), vec!["a │ b", "one two", "three │", "four"]);
+    }
+
+    /// (text, bold, italic, code) for each span of each line.
+    fn styled(body: &str, w: usize) -> Vec<Vec<(String, bool, bool, bool)>> {
+        markdown(body, w)
+            .into_iter()
+            .map(|l| {
+                l.spans
+                    .into_iter()
+                    .map(|s| {
+                        let m = s.style.add_modifier;
+                        (
+                            s.content.to_string(),
+                            m.contains(Modifier::BOLD),
+                            m.contains(Modifier::ITALIC),
+                            s.style.bg == theme::inline_code().bg,
+                        )
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    fn sp(t: &str, b: bool, i: bool, c: bool) -> (String, bool, bool, bool) {
+        (t.to_string(), b, i, c)
+    }
+
+    #[test]
+    fn inline_styles() {
+        assert_eq!(
+            styled("Use **`checked_pow`** or _cap_ it, *really*.", 80),
+            vec![vec![
+                sp("Use ", false, false, false),
+                sp(" checked_pow ", true, false, true),
+                sp(" or ", false, false, false),
+                sp("cap", false, true, false),
+                sp(" it, ", false, false, false),
+                sp("really", false, true, false),
+                sp(".", false, false, false),
+            ]]
+        );
+    }
+
+    #[test]
+    fn markers_that_dont_pair_stay() {
+        let p = |s: &str| plain(s, 80).join("\n");
+        assert_eq!(p("snake_case_name and a_b"), "snake_case_name and a_b");
+        assert_eq!(p("2 * 3 * 4 and a lone *"), "2 * 3 * 4 and a lone *");
+        assert_eq!(
+            p(r"\*not italic\* and `unclosed"),
+            "*not italic* and `unclosed"
+        );
+        assert_eq!(p("``has ` inside``"), " has ` inside ");
+        assert_eq!(p("~~gone~~ <del>also</del>"), "gone also");
+    }
+
+    #[test]
+    fn code_padding_wraps_with_the_code() {
+        // the pill's padding never starts or ends a line on its own
+        let lines = plain("aaaa `bbbb` cccc", 11);
+        assert_eq!(lines, vec!["aaaa  bbbb ", "cccc"]);
+        let spans = &markdown("aaaa `bbbb` cccc", 11)[0].spans;
+        assert_eq!(spans.last().unwrap().style.bg, theme::inline_code().bg);
+    }
+
+    #[test]
+    fn indented_code_blocks() {
+        let body = "**src/retry.rs:42**\n\n    let d = 2u32.pow(n);\n\n* overflows\n\n    still part of the item\n\ntext";
+        let lines = markdown(body, 60);
+        let text: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        assert_eq!(
+            text,
+            vec![
+                "src/retry.rs:42",
+                "",
+                "  let d = 2u32.pow(n);",
+                "",
+                "• overflows",
+                "",
+                "    still part of the item",
+                "",
+                "text",
+            ]
+        );
+        assert!(lines[0].spans[0]
+            .style
+            .add_modifier
+            .contains(Modifier::BOLD));
+        assert_eq!(lines[2].spans[0].style, theme::code());
+        assert_ne!(lines[6].spans[0].style, theme::code());
     }
 }

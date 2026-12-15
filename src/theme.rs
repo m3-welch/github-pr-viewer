@@ -12,6 +12,10 @@ pub fn dim() -> Style {
 pub fn code() -> Style {
     Style::default().fg(Color::Gray)
 }
+/// Inline `code`: a dark tint behind it, like GitHub's grey pill.
+pub fn inline_code() -> Style {
+    Style::default().bg(Color::Rgb(52, 58, 68))
+}
 pub fn bold() -> Style {
     Style::default().add_modifier(Modifier::BOLD)
 }

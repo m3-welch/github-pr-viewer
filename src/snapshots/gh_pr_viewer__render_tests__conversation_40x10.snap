@@ -9,6 +9,6 @@ expression: "render(&mut app, w, h)"
  ●─╭─ alice opened this pull request… ─╮
  ┃ │ Summary                           │
  ┃ │                                   │
- ┃ │ Adds a `RetryPolicy` to the HTTP  │
+ ┃ │ Adds a  RetryPolicy  to the HTTP  │
  ┃ │ client so that transient failures │
  ↑↓ items · c comment · R review · a r…
