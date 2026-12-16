@@ -1029,6 +1029,54 @@ mod tests {
         );
     }
 
+    /// Copilot's current review format (late 2026): plain markdown with an
+    /// emoji verdict heading, bold section labels, a per-file table and a
+    /// review-effort footer, with no HTML.
+    #[test]
+    fn copilot_review_markdown() {
+        let body = "### 🟡 Changes recommended\n\n**1 open issue**\n\n**What changed in this PR**\n\nAdds a `RetryPolicy` to the HTTP client.\n\n**Changes:**\n- Adds a `retry` module with `RetryPolicy::run`.\n- Routes `Client::send` through the policy.\n\n| File | Description |\n| ---- | ----------- |\n| src/retry.rs | New retry policy. |\n| src/client.rs | Sends requests through the policy. |\n\nReview effort: Balanced";
+        assert_eq!(
+            plain(body, 60),
+            vec![
+                "🟡 Changes recommended",
+                "",
+                "1 open issue",
+                "",
+                "What changed in this PR",
+                "",
+                "Adds a  RetryPolicy  to the HTTP client.",
+                "",
+                "Changes:",
+                "• Adds a  retry  module with  RetryPolicy::run .",
+                "• Routes  Client::send  through the policy.",
+                "",
+                "File          │ Description",
+                "──────────────┼───────────────────────────────────",
+                "src/retry.rs  │ New retry policy.",
+                "src/client.rs │ Sends requests through the policy.",
+                "",
+                "Review effort: Balanced",
+            ]
+        );
+    }
+
+    /// A Copilot line comment: a bold title, the explanation, then a
+    /// suggested change.
+    #[test]
+    fn copilot_line_comment() {
+        let body = "**Treat every 2xx status as success**\n\nOnly `200 OK` counts as success here.\n```suggestion\n                    s if s.is_success() => Ok(resp),\n```";
+        assert_eq!(
+            plain(body, 60),
+            vec![
+                "Treat every 2xx status as success",
+                "",
+                "Only  200 OK  counts as success here.",
+                "Suggested change:",
+                "                      s if s.is_success() => Ok(resp),",
+            ]
+        );
+    }
+
     #[test]
     fn suggestion_and_inline_html() {
         let body = "[nitpick] Use <code>Vec&lt;u8&gt;</code> here.<br>See [docs](https://x.y).\n```suggestion\nlet a = Vec::<u8>::new(); // <b>kept</b>\n```";
